@@ -25,6 +25,27 @@ For current limitations, see `docs/limitations.md`.
 - `tests/`: regression and API coverage.
 - `docs/`: integration, architecture, limitations, and refactor planning docs.
 
+## Documentation
+
+- Index: `docs/index.md`
+
+Chinese:
+- User guide: `docs/user-guide.md`
+- Admin guide: `docs/admin-guide.md`
+- Technical report: `docs/technical-report.md`
+- Release notes: `docs/releases/v0.4.0.md`
+
+English:
+- User guide: `docs/en/user-guide.md`
+- Admin guide: `docs/en/admin-guide.md`
+- Technical report: `docs/en/technical-report.md`
+- Release notes: `docs/en/releases/v0.4.0.md`
+
+Shared:
+- Changelog: `CHANGELOG.md`
+
+Current documented release: `v0.4.0`.
+
 ## Quick start
 
 ```bash

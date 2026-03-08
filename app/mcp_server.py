@@ -141,6 +141,7 @@ def _memory_help_payload(topic: str, detail_level: str) -> dict[str, Any]:
                 "tips": [
                     "Use a concrete title with the product, error, or symptom.",
                     "Put the key fix in `solutions` and the failed attempts or checks in `trouble_shooting`.",
+                    "If the system reports a conflict or a very similar memory, do not blindly overwrite it; inspect the existing memory first.",
                     language_tip,
                 ],
             }
@@ -151,7 +152,19 @@ def _memory_help_payload(topic: str, detail_level: str) -> dict[str, Any]:
                 "Solutions: write the successful fix, commands, config changes, or decision points.",
                 "Trouble_shooting: add failed attempts, logs checked, and boundary conditions.",
                 "Keep the most important keywords in their original English form when possible.",
+                "If `memory_upload` or `memory_commit` returns `confirmation_required`, call `memory_get` first, reorganize the current content into a new final version, then use `memory_update` if you really want to update the existing memory.",
             ]
+            payload["conflict_flow"] = {
+                "title_conflict": {
+                    "options": ["abandon", "memory_update"],
+                    "note": "For title conflicts, do not force-create. Read the existing memory first and only update after explicit confirmation.",
+                },
+                "similar_memory_detected": {
+                    "options": ["abandon", "force_create", "memory_update"],
+                    "force_flag": "ignore_similar_conflict=true",
+                    "note": "Force create is allowed only for high-similarity conflicts, and should be used after explicit confirmation.",
+                },
+            }
         if detail_level == "examples":
             payload["examples"] = [
                 {
@@ -163,6 +176,9 @@ def _memory_help_payload(topic: str, detail_level: str) -> dict[str, Any]:
                     "title": "Prefer English wording",
                     "solutions": "If the conversation is in Chinese, still keep command names, stack traces, and error text in English.",
                     "trouble_shooting": "Mixed-language notes are okay, but preserve the original English failure string for better retrieval.",
+                },
+                {
+                    "conflict_example": "If `memory_upload(...)` returns `confirmation_required`, call `memory_get(memory_id=...)` and then `memory_update(...)` instead of overwriting blindly.",
                 },
             ]
         return payload

@@ -211,6 +211,8 @@ def test_mcp_help_write_examples_mentions_english() -> None:
     assert help_resp["recommended_tool"] == "memory_upload"
     assert any("English" in tip for tip in help_resp["tips"])
     assert len(help_resp["examples"]) >= 1
+    assert "conflict_flow" in help_resp
+    assert help_resp["conflict_flow"]["title_conflict"]["options"] == ["abandon", "memory_update"]
 
 
 def test_mcp_help_search_alias_normalization() -> None:

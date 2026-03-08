@@ -1,4 +1,5 @@
 import os
+import inspect
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
@@ -38,7 +39,12 @@ from app.schemas import (
 from app.services.memory_service import MemoryService
 
 settings = get_settings()
-mcp = FastMCP("proexp")
+mcp = FastMCP(
+    "proexp",
+    host=os.getenv("MCP_HOST", "127.0.0.1"),
+    port=int(os.getenv("MCP_PORT", "8001")),
+    streamable_http_path=os.getenv("MCP_MOUNT_PATH", "/mcp"),
+)
 
 
 _HELP_TOPIC_ALIASES = {
@@ -349,7 +355,6 @@ def _build_session_context(
     )
 
 
-@mcp.tool(description="Health check for memory orchestrator MCP wrapper.")
 def memory_health() -> dict[str, Any]:
     database_backend = db_module.get_engine().dialect.name
     return {
@@ -361,19 +366,12 @@ def memory_health() -> dict[str, Any]:
     }
 
 
-@mcp.tool(
-    description=(
-        "Progressive help for memory authoring and retrieval. "
-        "Start with the default brief overview, then request topic='write' or topic='search' with a higher detail_level if needed."
-    )
-)
 def memory_help(topic: str = "overview", detail_level: str = "brief") -> dict[str, Any]:
     normalized_topic = _normalize_help_topic(topic)
     normalized_detail = _normalize_help_detail(detail_level)
     return _memory_help_payload(normalized_topic, normalized_detail)
 
 
-@mcp.tool(description="Retrieve memory cards for current task context.")
 def memory_retrieve(
     query: str,
     user_id: str,
@@ -395,7 +393,6 @@ def memory_retrieve(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Generate a memory draft from session context.")
 def memory_draft(
     user_id: str,
     project_id: str,
@@ -425,7 +422,6 @@ def memory_draft(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Finalize session into memory draft, optionally auto-commit.")
 def memory_finalize_session(
     user_id: str,
     project_id: str,
@@ -463,7 +459,6 @@ def memory_finalize_session(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Commit a memory draft with user rating and optional edits.")
 def memory_commit(
     draft_id: str,
     user_rating: int,
@@ -536,7 +531,6 @@ def memory_commit(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Write usefulness feedback for a memory card.")
 def memory_feedback(
     memory_id: str,
     useful: bool,
@@ -563,7 +557,6 @@ def memory_feedback(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Share memory card in readonly mode.")
 def memory_share(
     memory_id: str,
     from_user_id: str,
@@ -590,7 +583,6 @@ def memory_share(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Accept shared readonly memory and clone to user's private memory.")
 def memory_share_accept(
     share_id: str,
     user_id: str,
@@ -608,7 +600,6 @@ def memory_share_accept(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Return basic admin statistics.")
 def memory_admin_stats(tenant_id: str = "default", user_id: str | None = None, project_id: str | None = None) -> dict[str, Any]:
     req = StatsRequest(tenant_id=tenant_id, user_id=user_id, project_id=project_id)
     with service_context() as service:
@@ -616,7 +607,6 @@ def memory_admin_stats(tenant_id: str = "default", user_id: str | None = None, p
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="List memories visible to a user in one project.")
 def memory_list_user(
     user_id: str,
     project_id: str,
@@ -634,7 +624,6 @@ def memory_list_user(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="User-side insights including heat score and update frequency.")
 def memory_user_insights(
     user_id: str,
     project_id: str,
@@ -654,7 +643,6 @@ def memory_user_insights(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Admin list memories with filters.")
 def memory_admin_list(
     tenant_id: str = "default",
     user_id: str | None = None,
@@ -676,7 +664,6 @@ def memory_admin_list(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="Admin update memory content/status/visibility.")
 def memory_admin_update(
     memory_id: str,
     tenant_id: str = "default",
@@ -707,7 +694,6 @@ def memory_admin_update(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(description="List share records for admin/user.")
 def memory_share_list(
     tenant_id: str = "default",
     user_id: str | None = None,
@@ -721,15 +707,6 @@ def memory_share_list(
     return resp.model_dump(mode="json")
 
 
-@mcp.tool(
-    description=(
-        "Upload a new private memory experience. "
-        "Requires a valid user session token. "
-        "Always uploads into the user's dedicated `{user_id}_private_project`. "
-        "Visibility is always 'private' and cannot be changed via this tool. "
-        "Prefer English titles, commands, and original error text to improve future retrieval quality."
-    )
-)
 def memory_upload(
     title: str,
     solutions: str = "",
@@ -803,12 +780,6 @@ def memory_upload(
     return result
 
 
-@mcp.tool(
-    description=(
-        "Update one of the authenticated user's existing memories by exact `memory_id`. "
-        "Before updating, call `memory_get` first and reorganize the current memory into a new final version."
-    )
-)
 def memory_update(
     memory_id: str,
     title: str | None = None,
@@ -861,20 +832,6 @@ def memory_update(
     return result
 
 
-@mcp.tool(
-    description=(
-        "Search visible memory experiences and return lightweight hits only. "
-        "Requires a valid user session token. "
-        "Search returns only `memory_id`, `title`, and `score` so the caller can first identify the right memory. "
-        "Use `memory_get` with a returned `memory_id` to fetch the full content. "
-        "Searches across: user's own private memories, group memories in member projects, "
-        "memories shared to the user (user-to-user), memories shared to user's projects. "
-        "If project_ids is empty/None, searches ALL projects the user belongs to. "
-        "If project_ids is specified, searches only those projects (must be a member). "
-        "Deprecated memories are always excluded. "
-        "Prefer English queries or original English error text for better retrieval hit rate."
-    )
-)
 def memory_search(
     query: str,
     project_ids: list[str] | None = None,
@@ -956,13 +913,6 @@ def memory_search(
     }
 
 
-@mcp.tool(
-    description=(
-        "Fetch the full content of one visible memory by exact `memory_id`. "
-        "Requires a valid user session token. "
-        "Call this after `memory_search` once you decide which memory id you want to inspect."
-    )
-)
 def memory_get(
     memory_id: str,
     tenant_id: str = "default",
@@ -1023,13 +973,184 @@ def memory_get(
     }
 
 
+def memory_auth_session(
+    tenant_id: str = "default",
+    session_token: str | None = None,
+) -> dict[str, Any]:
+    user_id, resolved_token = _resolve_session_from_input_or_env(session_token, tenant_id)
+    if not user_id:
+        return {
+            "authenticated": False,
+            "tenant_id": tenant_id,
+            "user_id": None,
+            "reason": "invalid, expired, or missing session token",
+        }
+    return {
+        "authenticated": True,
+        "tenant_id": tenant_id,
+        "user_id": user_id,
+        "session_token": resolved_token,
+    }
+
+
+def memory_project_list(
+    tenant_id: str = "default",
+    session_token: str | None = None,
+) -> dict[str, Any]:
+    return _project_list_impl(tenant_id=tenant_id, session_token=session_token)
+
+
+def _project_list_impl(tenant_id: str = "default", session_token: str | None = None) -> dict[str, Any]:
+    user_id, _ = _resolve_session_from_input_or_env(session_token, tenant_id)
+    if not user_id:
+        return {
+            "authenticated": False,
+            "tenant_id": tenant_id,
+            "user_id": None,
+            "project_ids": [],
+            "reason": "invalid, expired, or missing session token",
+        }
+    from app.schemas import UserBootstrapRequest
+    with service_context() as service:
+        bootstrap = service.user_bootstrap(UserBootstrapRequest(tenant_id=tenant_id, user_id=user_id))
+    return {
+        "authenticated": True,
+        "tenant_id": tenant_id,
+        "user_id": user_id,
+        "project_ids": bootstrap.project_ids,
+        "selected_project_id": bootstrap.selected_project_id,
+        "project_roles": bootstrap.project_roles,
+        "pending_join_requests": bootstrap.pending_join_requests,
+    }
+
+
+_CALL_OPERATIONS: dict[str, tuple[Any, str, str]] = {
+    "health": (memory_health, "basic", "Health check and server capability status."),
+    "auth_session": (memory_auth_session, "basic", "Resolve the current user from session token or env token."),
+    "project_list": (_project_list_impl, "basic", "List current user's project IDs and roles."),
+    "upload": (memory_upload, "write", "Create a new private memory, with conflict confirmation when needed."),
+    "update": (memory_update, "write", "Update one existing memory by exact memory_id after reading it first."),
+    "search": (memory_search, "read", "Search visible memories and return lightweight hits only."),
+    "get": (memory_get, "read", "Get full content of one memory by memory_id."),
+    "retrieve": (memory_retrieve, "read", "Legacy retrieval that returns full retrieved items."),
+    "draft": (memory_draft, "write", "Generate a memory draft from session context."),
+    "finalize_session": (memory_finalize_session, "write", "Finalize a session and optionally auto-commit."),
+    "commit": (memory_commit, "write", "Commit a draft; MCP wrapper adds confirmation guidance for conflicts."),
+    "feedback": (memory_feedback, "read", "Write usefulness feedback for a memory card."),
+    "share": (memory_share, "collab", "Create a readonly share."),
+    "share_accept": (memory_share_accept, "collab", "Accept a readonly share and clone to private memory."),
+    "share_list": (memory_share_list, "collab", "List shares visible to the current scope."),
+    "list_user": (memory_list_user, "read", "List visible memories for one user in one project."),
+    "user_insights": (memory_user_insights, "read", "Get user-side insights and heat ranking."),
+    "admin_stats": (memory_admin_stats, "admin", "Return basic admin statistics."),
+    "admin_list": (memory_admin_list, "admin", "List memories with admin filters."),
+    "admin_update": (memory_admin_update, "admin", "Update memory content/status/visibility as admin."),
+}
+
+
+def _signature_payload(fn: Any) -> dict[str, Any]:
+    sig = inspect.signature(fn)
+    required = []
+    optional = []
+    for name, param in sig.parameters.items():
+        if param.default is inspect._empty:
+            required.append(name)
+        else:
+            optional.append({"name": name, "default": param.default})
+    return {"required": required, "optional": optional}
+
+
+def _call_help_payload(topic: str, detail_level: str, action: str | None = None) -> dict[str, Any]:
+    normalized_topic = _normalize_help_topic(topic)
+    normalized_detail = _normalize_help_detail(detail_level)
+    if action:
+        op = _CALL_OPERATIONS.get(action)
+        if not op:
+            return {
+                "topic": "action",
+                "detail_level": normalized_detail,
+                "error": "unknown_action",
+                "available_actions": sorted(_CALL_OPERATIONS.keys()),
+            }
+        fn, group, description = op
+        payload = {
+            "topic": "action",
+            "detail_level": normalized_detail,
+            "action": action,
+            "group": group,
+            "description": description,
+            "call_shape": {
+                "tool": "call",
+                "action": action,
+                "arguments": _signature_payload(fn),
+            },
+        }
+        if normalized_detail in {"guide", "examples"}:
+            payload["notes"] = [
+                "Use `help(action=...)` to inspect one action before calling it.",
+                "For write actions, prefer reading existing memory first if a conflict is reported.",
+            ]
+        return payload
+
+    grouped: dict[str, list[str]] = {}
+    for name, (_, group, _) in _CALL_OPERATIONS.items():
+        grouped.setdefault(group, []).append(name)
+    payload = {
+        "topic": normalized_topic,
+        "detail_level": normalized_detail,
+        "summary": "This MCP facade exposes only two tools: `help` and `call`. Use `help` to learn one action, then `call` with an `action` name and `arguments` object.",
+        "groups": {group: sorted(names) for group, names in grouped.items()},
+        "next_steps": [
+            "Call `help(topic=\"overview\")` for the brief catalog.",
+            "Call `help(action=\"search\", detail_level=\"guide\")` for one action's parameter list.",
+            "Then call `call(action=\"search\", arguments={...})`.",
+        ],
+    }
+    if normalized_detail in {"guide", "examples"}:
+        payload["examples"] = [
+            {"tool": "help", "args": {"action": "project_list", "detail_level": "guide"}},
+            {"tool": "call", "args": {"action": "project_list", "arguments": {}}},
+            {"tool": "help", "args": {"action": "upload", "detail_level": "examples"}},
+        ]
+    return payload
+
+
+@mcp.tool(name="help", description="Progressive help for the facade API. Start brief, then inspect one action before using `call`.")
+def facade_help(topic: str = "overview", detail_level: str = "brief", action: str | None = None) -> dict[str, Any]:
+    return _call_help_payload(topic, detail_level, action)
+
+
+@mcp.tool(name="call", description="Unified facade for all memory operations. Pass `action` plus an `arguments` object.")
+def facade_call(action: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    op = _CALL_OPERATIONS.get((action or "").strip())
+    if not op:
+        return {
+            "error": "unknown_action",
+            "action": action,
+            "available_actions": sorted(_CALL_OPERATIONS.keys()),
+            "hint": "Use `help(action=...)` or `help(topic=\"overview\")` first.",
+        }
+    fn, _, _ = op
+    try:
+        return fn(**(arguments or {}))
+    except TypeError as exc:
+        return {
+            "error": "invalid_arguments",
+            "action": action,
+            "reason": str(exc),
+            "expected": _signature_payload(fn),
+            "hint": "Use `help(action=...)` to inspect required and optional parameters.",
+        }
+
+
 def main() -> None:
     db_module.initialize_database(db_module.Base.metadata)
     transport = os.getenv("MCP_TRANSPORT", "stdio").strip().lower()
     if transport == "sse":
-        host = os.getenv("MCP_HOST", "127.0.0.1")
-        port = int(os.getenv("MCP_PORT", "8001"))
-        mcp.run(transport="sse", host=host, port=port)
+        mcp.run(transport="sse", mount_path=os.getenv("MCP_MOUNT_PATH", "/sse"))
+        return
+    if transport == "streamable-http":
+        mcp.run(transport="streamable-http")
         return
     mcp.run(transport="stdio")
 

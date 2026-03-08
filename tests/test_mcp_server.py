@@ -27,6 +27,8 @@ from sqlalchemy.orm import Session as SaSession
 from app.config import get_settings
 from app.db import get_engine
 from app.mcp_server import (
+    facade_call,
+    facade_help,
     memory_admin_stats,
     memory_commit,
     memory_feedback,
@@ -40,6 +42,7 @@ from app.mcp_server import (
     memory_share_accept,
     memory_update,
     memory_upload,
+    mcp,
 )
 from app.models import MemoryItem, MemoryShare, ProjectConfig, ProjectMember
 from app.projects import private_project_id_for_user
@@ -193,6 +196,25 @@ def test_mcp_health():
     health = memory_health()
     assert health["status"] == "ok"
     assert health["database_backend"] in {"sqlite", "postgresql"}
+
+
+def test_mcp_facade_exposes_only_help_and_call() -> None:
+    tools = mcp._tool_manager.list_tools()
+    names = sorted(tool.name for tool in tools)
+    assert names == ["call", "help"]
+
+
+def test_mcp_facade_help_and_call_project_list() -> None:
+    uid = "facade-proj-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+
+    help_resp = facade_help(action="project_list", detail_level="guide")
+    assert help_resp["action"] == "project_list"
+    assert help_resp["call_shape"]["tool"] == "call"
+
+    result = facade_call("project_list", {"session_token": token})
+    assert result["authenticated"] is True
+    assert private_project_id_for_user(uid) in result["project_ids"]
 
 
 def test_mcp_help_overview_is_progressive() -> None:

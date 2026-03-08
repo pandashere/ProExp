@@ -21,6 +21,7 @@ tests/test_mcp_server.py — MCP server 全功能测试
 import math
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as SaSession
 
 from app.config import get_settings
@@ -39,6 +40,7 @@ from app.mcp_server import (
     memory_upload,
 )
 from app.models import MemoryItem, MemoryShare, ProjectConfig, ProjectMember
+from app.projects import private_project_id_for_user
 from app.schemas import UserRegisterRequest
 from app.services.user_auth_service import UserAuthService
 
@@ -274,25 +276,23 @@ def test_mcp_legacy_flow():
 
 def test_memory_upload_success():
     uid = "uploader-" + uuid4().hex[:6]
-    pid = "proj-up-" + uuid4().hex[:6]
     token = register_and_login(uid)
-    inject_project(pid, {uid: "admin"})
 
     result = memory_upload(
         session_token=token,
         title="Git rebase 冲突快速解决",
         solutions="git rerere 记录历史解法。",
         trouble_shooting="检查 .git/rr-cache。",
-        project_id=pid,
     )
     assert result["created"] is True, f"upload failed: {result}"
     assert result["memory_id"] is not None
     assert result["user_id"] == uid
+    assert result["project_id"] == private_project_id_for_user(uid)
 
 
 
 def test_memory_upload_invalid_token():
-    result = memory_upload(session_token="invalid-xyz", title="title", project_id="any")
+    result = memory_upload(session_token="invalid-xyz", title="title")
     assert result["created"] is False
     assert result["status"] == "unauthorized"
     assert result["user_id"] is None
@@ -301,15 +301,12 @@ def test_memory_upload_invalid_token():
 
 def test_memory_upload_always_private():
     uid = "uploader2-" + uuid4().hex[:6]
-    pid = "proj-priv-" + uuid4().hex[:6]
     token = register_and_login(uid)
-    inject_project(pid, {uid: "admin"})
 
     result = memory_upload(
         session_token=token,
         title="私有经验验证",
         solutions="always private",
-        project_id=pid,
     )
     assert result["created"] is True
     mem_id = result["memory_id"]
@@ -319,6 +316,33 @@ def test_memory_upload_always_private():
         mem = db.get(MemoryItem, mem_id)
         assert mem is not None
         assert mem.visibility == "private", f"expected private, got {mem.visibility}"
+        assert mem.project_id == private_project_id_for_user(uid)
+    finally:
+        db.close()
+
+
+def test_register_creates_private_project_membership():
+    uid = "private-proj-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+    assert token
+
+    private_project_id = private_project_id_for_user(uid)
+    db = SaSession(get_engine())
+    try:
+        config = db.scalar(
+            select(ProjectConfig)
+            .where(ProjectConfig.tenant_id == "default")
+            .where(ProjectConfig.project_id == private_project_id)
+        )
+        member = db.scalar(
+            select(ProjectMember)
+            .where(ProjectMember.tenant_id == "default")
+            .where(ProjectMember.project_id == private_project_id)
+            .where(ProjectMember.user_id == uid)
+        )
+        assert config is not None
+        assert member is not None
+        assert member.role == "admin"
     finally:
         db.close()
 

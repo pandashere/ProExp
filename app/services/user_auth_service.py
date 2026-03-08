@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.errors import InvalidRequestError
+from app.projects import ensure_private_project
 from app.models import UserAccount, UserSession
 from app.schemas import (
     AdminResetPasswordRequest,
@@ -54,6 +55,7 @@ class UserAuthService:
             status="active",
         )
         self.db.add(account)
+        ensure_private_project(self.db, req.tenant_id, req.user_id)
         token = self._create_session(req.tenant_id, req.user_id)
         self.db.commit()
         return UserRegisterResponse(registered=True, user_id=req.user_id, session_token=token, status="active")

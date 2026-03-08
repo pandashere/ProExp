@@ -84,6 +84,7 @@ MCP_TRANSPORT=streamable-http MCP_MOUNT_PATH=/mcp python -m app.mcp_server
 2. 查看如何编写经验：`memory_help(topic="write")`
 - 会说明标题、解决方案、排查信息分别怎么写。
 - 会提示：尽量保留英文命令、报错原文、包名/框架名，以提升后续检索命中率。
+- 通过 `memory_upload` 上传时不再指定 `project_id`，系统会自动写入该用户的专属项目：`{user_id}_private_project`。
 
 3. 查看如何检索经验：`memory_help(topic="search")`
 - 会说明查询词应优先包含原始报错、命令、框架名。

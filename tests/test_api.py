@@ -1,6 +1,11 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session as SaSession
 
+from app.db import get_engine
 from app.main import app
+from app.models import ProjectConfig, ProjectMember
+from app.projects import private_project_id_for_user
 
 
 ADMIN_HEADERS = {"X-Admin-Key": "admin-change-me"}
@@ -154,6 +159,38 @@ def test_user_bootstrap_endpoint() -> None:
         assert body["selected_project_id"] == "demo-project"
         assert "project_ids" in body
         assert "user_options" in body
+
+
+def test_register_endpoint_creates_private_project() -> None:
+    user_id = "bootstrap-private-user"
+
+    with TestClient(app) as client:
+        resp = client.post(
+            "/v1/auth/register",
+            json={"tenant_id": "default", "user_id": user_id, "password": "pass1234"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["registered"] is True
+
+    private_project_id = private_project_id_for_user(user_id)
+    db = SaSession(get_engine())
+    try:
+        config = db.scalar(
+            select(ProjectConfig)
+            .where(ProjectConfig.tenant_id == "default")
+            .where(ProjectConfig.project_id == private_project_id)
+        )
+        member = db.scalar(
+            select(ProjectMember)
+            .where(ProjectMember.tenant_id == "default")
+            .where(ProjectMember.project_id == private_project_id)
+            .where(ProjectMember.user_id == user_id)
+        )
+        assert config is not None
+        assert member is not None
+        assert member.role == "admin"
+    finally:
+        db.close()
 
 
 def test_admin_bootstrap_requires_admin_key() -> None:

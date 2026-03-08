@@ -16,6 +16,7 @@ from app.errors import (
     UnsupportedShareModeError,
 )
 from app.models import ProjectMember, UserSession
+from app.projects import ensure_private_project
 from app.schemas import (
     AcceptShareRequest,
     AdminMemoryListRequest,
@@ -600,6 +601,7 @@ def memory_share_list(
     description=(
         "Upload a new private memory experience. "
         "Requires a valid user session token. "
+        "Always uploads into the user's dedicated `{user_id}_private_project`. "
         "Visibility is always 'private' and cannot be changed via this tool. "
         "Prefer English titles, commands, and original error text to improve future retrieval quality."
     )
@@ -607,7 +609,6 @@ def memory_share_list(
 def memory_upload(
     session_token: str,
     title: str,
-    project_id: str,
     solutions: str = "",
     trouble_shooting: str = "",
     tenant_id: str = "default",
@@ -624,6 +625,14 @@ def memory_upload(
 
     from app.schemas import UserDirectCreateMemoryRequest
 
+    db_module.get_engine()
+    db = db_module.SessionLocal()
+    try:
+        project_id = ensure_private_project(db, tenant_id, user_id)
+        db.commit()
+    finally:
+        db.close()
+
     req = UserDirectCreateMemoryRequest(
         tenant_id=tenant_id,
         user_id=user_id,
@@ -637,6 +646,7 @@ def memory_upload(
         resp = service.user_direct_create_memory(req)
     result = resp.model_dump(mode="json")
     result["user_id"] = user_id
+    result["project_id"] = project_id
     return result
 
 

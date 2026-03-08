@@ -26,6 +26,7 @@
 16. `memory_admin_list`
 17. `memory_admin_update`
 18. `memory_share_list`
+19. `memory_get`
 
 这些工具直接复用后端 `MemoryService`，不会经过 HTTP 二次代理。
 
@@ -89,6 +90,10 @@ MCP_TRANSPORT=streamable-http MCP_MOUNT_PATH=/mcp python -m app.mcp_server
 3. 查看如何检索经验：`memory_help(topic="search")`
 - 会说明查询词应优先包含原始报错、命令、框架名。
 - 同样建议优先传英文 query 或英文错误片段。
+
+5. 检索与查看详情分两步：
+- 先用 `memory_search(...)` 获取轻量命中项，只返回 `memory_id`、`title`、`score`。
+- 再用 `memory_get(session_token=..., memory_id=...)` 精确获取该条经验的完整内容。
 
 4. 需要更细说明时，再追加 `detail_level="guide"` 或 `detail_level="examples"`。
 

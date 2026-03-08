@@ -31,6 +31,7 @@ from app.mcp_server import (
     memory_commit,
     memory_feedback,
     memory_finalize_session,
+    memory_get,
     memory_health,
     memory_help,
     memory_retrieve,
@@ -369,6 +370,7 @@ def test_memory_search_own_private_memories():
     assert pid in result["searched_projects"]
     titles = [it["title"] for it in result["items"]]
     assert "Docker bridge 网络 DNS 失效排查" in titles
+    assert set(result["items"][0].keys()) <= {"memory_id", "title", "score"}
 
 
 
@@ -548,3 +550,33 @@ def test_memory_search_no_membership():
     assert result["items"] == []
     assert result["total"] == 0
     assert result["user_id"] == lone
+
+
+def test_memory_get_returns_full_content_for_search_hit():
+    uid = "get-hit-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+
+    upload = memory_upload(
+        session_token=token,
+        title="pnpm install fails with EACCES in CI",
+        solutions="Reset ownership before install",
+        trouble_shooting="Keep the original EACCES wording",
+    )
+    memory_id = upload["memory_id"]
+
+    search = memory_search(session_token=token, query="pnpm install EACCES", top_k=5)
+    hit_ids = [item["memory_id"] for item in search["items"]]
+    assert memory_id in hit_ids
+
+    details = memory_get(session_token=token, memory_id=memory_id)
+    assert details["status"] == "ok"
+    assert details["memory_id"] == memory_id
+    assert details["title"] == "pnpm install fails with EACCES in CI"
+    assert details["solutions"] == "Reset ownership before install"
+    assert details["trouble_shooting"] == "Keep the original EACCES wording"
+
+
+def test_memory_get_invalid_token():
+    result = memory_get(session_token="bad-token", memory_id="missing")
+    assert result["status"] == "unauthorized"
+    assert result["user_id"] is None

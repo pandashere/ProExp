@@ -1291,6 +1291,42 @@ class MemoryService:
         items = sorted(metrics, key=lambda item: (item.heat_score, item.update_frequency_per_30d), reverse=True)
         return UserMemoryListResponse(items=items)
 
+    def get_visible_memory(
+        self,
+        *,
+        tenant_id: str,
+        user_id: str,
+        memory_id: str,
+        project_ids: list[str],
+        include_group_memories: bool = True,
+        include_shared_memories: bool = True,
+    ) -> CandidateMemory | None:
+        selected: CandidateMemory | None = None
+        for primary_project_id in project_ids:
+            candidate_req = RetrieveMemoryRequest(
+                tenant_id=tenant_id,
+                user_id=user_id,
+                project_id=primary_project_id,
+                query="",
+                top_k=1,
+                project_ids=[],
+                include_group_memories=include_group_memories,
+                include_shared_memories=include_shared_memories,
+            )
+            candidates = self._candidate_memories(candidate_req)
+            for candidate in candidates.values():
+                if candidate.memory.id != memory_id:
+                    continue
+                if selected is None:
+                    selected = candidate
+                    continue
+                if not candidate.read_only and selected.read_only:
+                    selected = candidate
+                    continue
+                if candidate.from_share_id and not selected.from_share_id:
+                    selected = candidate
+        return selected
+
     def list_admin_memories(self, req: AdminMemoryListRequest) -> AdminMemoryListResponse:
         q = select(MemoryItem).where(MemoryItem.tenant_id == req.tenant_id)
         if req.user_id:

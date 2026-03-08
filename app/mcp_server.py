@@ -652,8 +652,10 @@ def memory_upload(
 
 @mcp.tool(
     description=(
-        "Search memory experiences visible to the authenticated user. "
+        "Search visible memory experiences and return lightweight hits only. "
         "Requires a valid user session token. "
+        "Search returns only `memory_id`, `title`, and `score` so the caller can first identify the right memory. "
+        "Use `memory_get` with a returned `memory_id` to fetch the full content. "
         "Searches across: user's own private memories, group memories in member projects, "
         "memories shared to the user (user-to-user), memories shared to user's projects. "
         "If project_ids is empty/None, searches ALL projects the user belongs to. "
@@ -731,8 +733,82 @@ def memory_search(
     return {
         "user_id": user_id,
         "searched_projects": target_pids,
-        "items": items,
+        "items": [
+            {
+                "memory_id": item["memory_id"],
+                "title": item["title"],
+                "score": item["score"],
+            }
+            for item in items
+        ],
         "total": len(items),
+    }
+
+
+@mcp.tool(
+    description=(
+        "Fetch the full content of one visible memory by exact `memory_id`. "
+        "Requires a valid user session token. "
+        "Call this after `memory_search` once you decide which memory id you want to inspect."
+    )
+)
+def memory_get(
+    session_token: str,
+    memory_id: str,
+    tenant_id: str = "default",
+) -> dict[str, Any]:
+    user_id = _resolve_session(session_token, tenant_id)
+    if not user_id:
+        return {
+            "memory_id": memory_id,
+            "status": "unauthorized",
+            "user_id": None,
+            "reason": "invalid or expired session token",
+        }
+
+    member_pids = _get_user_project_ids(user_id, tenant_id)
+    if not member_pids:
+        return {
+            "memory_id": memory_id,
+            "status": "not_found_or_not_visible",
+            "user_id": user_id,
+            "reason": "user has no project memberships",
+        }
+
+    with service_context() as service:
+        candidate = service.get_visible_memory(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            memory_id=memory_id,
+            project_ids=member_pids,
+        )
+
+    if not candidate:
+        return {
+            "memory_id": memory_id,
+            "status": "not_found_or_not_visible",
+            "user_id": user_id,
+        }
+
+    memory = candidate.memory
+    return {
+        "memory_id": memory.id,
+        "status": "ok",
+        "user_id": user_id,
+        "project_id": memory.project_id,
+        "owner_user_id": memory.user_id,
+        "title": memory.title,
+        "solutions": memory.solutions or "",
+        "trouble_shooting": memory.trouble_shooting or "",
+        "applicability": list(memory.applicability or []),
+        "anti_patterns": list(memory.anti_patterns or []),
+        "visibility": memory.visibility,
+        "rating": memory.rating,
+        "confidence": round(memory.confidence, 4),
+        "version": memory.version,
+        "read_only": candidate.read_only,
+        "from_share_id": candidate.from_share_id,
+        "updated_at": memory.updated_at.isoformat(),
     }
 
 

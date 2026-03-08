@@ -2594,8 +2594,11 @@ class MemoryService:
             return None
 
         best = None
+        active_space_id = self._default_space_id()
         for candidate in candidates:
-            score = cosine_similarity(embedding, candidate.embedding)
+            active_record = self._active_embedding_record(tenant_id, candidate.id, active_space_id)
+            compare_vector = active_record.embedding if active_record and active_record.embedding else candidate.embedding
+            score = cosine_similarity(embedding, compare_vector)
             if best is None or score > best.score:
                 best = SimilarityMatch(memory=candidate, score=score)
         return best

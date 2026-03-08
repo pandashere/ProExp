@@ -21,7 +21,7 @@ class WeightedRetrievalScorer:
         scored: list[ScoredCandidate] = []
         top_score: float | None = None
         for candidate in candidates:
-            sim = cosine_similarity(query_embedding, candidate.memory.embedding)
+            sim = cosine_similarity(query_embedding, candidate.embedding_vector or candidate.memory.embedding)
             recency = self._retrieval_recency_score(candidate.memory)
             score = (
                 self.RETRIEVAL_SIMILARITY_WEIGHT * sim

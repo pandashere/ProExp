@@ -16,6 +16,9 @@ class CandidateMemory:
     memory: MemoryItem
     read_only: bool
     from_share_id: str | None
+    embedding_vector: list[float] | None = None
+    embedding_space_id: str | None = None
+    embedding_source: str = "legacy"
 
 
 @dataclass

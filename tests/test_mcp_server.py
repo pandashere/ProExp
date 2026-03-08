@@ -38,11 +38,14 @@ from app.mcp_server import (
     memory_search,
     memory_share,
     memory_share_accept,
+    memory_update,
     memory_upload,
 )
 from app.models import MemoryItem, MemoryShare, ProjectConfig, ProjectMember
 from app.projects import private_project_id_for_user
 from app.schemas import UserRegisterRequest
+from app.services.memory_service import MemoryService
+from app.services.preprocessor import card_to_embedding_text
 from app.services.user_auth_service import UserAuthService
 
 
@@ -320,6 +323,177 @@ def test_memory_upload_always_private():
         assert mem.project_id == private_project_id_for_user(uid)
     finally:
         db.close()
+
+
+def test_memory_upload_title_conflict_requires_confirmation():
+    uid = "upload-conflict-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+
+    created = memory_upload(
+        session_token=token,
+        title="pnpm install fails with EACCES in CI",
+        solutions="first solution",
+        trouble_shooting="first troubleshooting",
+    )
+    assert created["created"] is True
+
+    conflict = memory_upload(
+        session_token=token,
+        title="pnpm install fails with EACCES in CI",
+        solutions="second solution",
+        trouble_shooting="second troubleshooting",
+    )
+    assert conflict["status"] == "confirmation_required"
+    assert conflict["conflict_type"] == "title_conflict"
+    assert any(option["action"] == "update_existing" and option["tool"] == "memory_update" for option in conflict["options"])
+
+
+def test_memory_upload_similar_conflict_can_force_create():
+    uid = "upload-similar-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+    project_id = private_project_id_for_user(uid)
+    settings = get_settings()
+
+    db = SaSession(get_engine())
+    try:
+        service = MemoryService(db, settings)
+        card_text = card_to_embedding_text(
+            service._memory_card_for_embedding(
+                MemoryItem(
+                    tenant_id="default",
+                    user_id=uid,
+                    project_id=project_id,
+                    scenario_key="tmp",
+                    title="pnpm install EACCES in CI workaround",
+                    solutions="Reset ownership and use a writable cache directory before install.",
+                    trouble_shooting="Keep the original EACCES wording for retrieval.",
+                    applicability=[],
+                    anti_patterns=[],
+                    visibility="private",
+                    rating=4,
+                    confidence=0.8,
+                    status="active",
+                    version=1,
+                    embedding=[],
+                )
+            )
+        )
+        embedding = service.embedding_client.embed(card_text)
+        mem = MemoryItem(
+            id=str(uuid4()),
+            tenant_id="default",
+            user_id=uid,
+            project_id=project_id,
+            scenario_key="seed",
+            title="pnpm permission issue seed",
+            solutions="Reset ownership and use a writable cache directory before install.",
+            trouble_shooting="Keep the original EACCES wording for retrieval.",
+            applicability=[],
+            anti_patterns=[],
+            problem="",
+            root_cause="",
+            solution_steps=[],
+            verification="",
+            visibility="private",
+            status="active",
+            rating=4,
+            confidence=0.8,
+            version=1,
+            embedding=embedding,
+        )
+        db.add(mem)
+        db.commit()
+    finally:
+        db.close()
+
+    conflict = memory_upload(
+        session_token=token,
+        title="pnpm install EACCES in CI workaround",
+        solutions="Reset ownership and use a writable cache directory before install.",
+        trouble_shooting="Keep the original EACCES wording for retrieval.",
+    )
+    assert conflict["status"] == "confirmation_required"
+    assert conflict["conflict_type"] == "similar_memory_detected"
+    assert any(option["action"] == "force_create" for option in conflict["options"])
+
+    forced = memory_upload(
+        session_token=token,
+        title="pnpm install EACCES in CI workaround",
+        solutions="Reset ownership and use a writable cache directory before install.",
+        trouble_shooting="Keep the original EACCES wording for retrieval.",
+        ignore_similar_conflict=True,
+    )
+    assert forced["created"] is True
+
+
+def test_memory_update_updates_existing_memory():
+    uid = "update-own-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+    created = memory_upload(
+        session_token=token,
+        title="original title",
+        solutions="old solution",
+        trouble_shooting="old ts",
+    )
+    memory_id = created["memory_id"]
+
+    updated = memory_update(
+        session_token=token,
+        memory_id=memory_id,
+        title="updated title",
+        solutions="new solution",
+    )
+    assert updated["updated"] is True
+
+    details = memory_get(session_token=token, memory_id=memory_id)
+    assert details["title"] == "updated title"
+    assert details["solutions"] == "new solution"
+
+
+def test_memory_commit_conflict_requires_confirmation():
+    user_id = "commit-conflict-" + uuid4().hex[:6]
+    project_id = private_project_id_for_user(user_id)
+    token = register_and_login(user_id)
+
+    uploaded = memory_upload(
+        session_token=token,
+        title="pnpm install fails with EACCES in CI",
+        solutions="first solution",
+        trouble_shooting="first troubleshooting",
+    )
+    assert uploaded["created"] is True
+
+    finalized = memory_finalize_session(
+        tenant_id="default",
+        user_id=user_id,
+        project_id=project_id,
+        session_id=uuid4().hex,
+        conversation_window=[
+            {"role": "user", "content": "pnpm install failed EACCES"},
+            {"role": "assistant", "content": "check permissions"},
+        ],
+        tool_trace=[{"command": "pnpm install", "error": "EACCES", "exit_code": 1, "changed_files": []}],
+        auto_commit=False,
+    )
+
+    second = memory_commit(
+        tenant_id="default",
+        user_id=user_id,
+        project_id=project_id,
+        draft_id=finalized["draft"]["draft_id"],
+        user_rating=4,
+        edited_content={
+            "title": "pnpm install fails with EACCES in CI",
+            "solutions": "second solution",
+            "trouble_shooting": "second troubleshooting",
+            "applicability": [],
+            "anti_patterns": [],
+            "confidence": 0.8,
+        },
+    )
+    assert second["action"] == "confirmation_required"
+    assert second["reason"] == "title_conflict"
+    assert any(option["action"] == "update_existing" for option in second["options"])
 
 
 def test_register_creates_private_project_membership():

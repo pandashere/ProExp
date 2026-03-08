@@ -526,8 +526,9 @@ class MemoryService:
                 if match and match.memory.id == chosen_memory.id:
                     similarity_score = round(match.score, 4)
             elif match and round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold:
-                chosen_memory = match.memory
-                similarity_score = round(match.score, 4)
+                if not req.ignore_similar_conflict:
+                    chosen_memory = match.memory
+                    similarity_score = round(match.score, 4)
 
             if chosen_memory:
                 memory = chosen_memory
@@ -1559,6 +1560,66 @@ class MemoryService:
                 if candidate.from_share_id and not selected.from_share_id:
                     selected = candidate
         return selected
+
+    def inspect_memory_conflict(
+        self,
+        *,
+        tenant_id: str,
+        user_id: str,
+        project_id: str,
+        title: str,
+        solutions: str,
+        trouble_shooting: str,
+    ) -> dict[str, object] | None:
+        card = memory_card_from_fields(
+            title=title,
+            solutions=solutions,
+            trouble_shooting=trouble_shooting,
+            applicability=[],
+            anti_patterns=[],
+            confidence=0.8,
+        )
+        embedding_text = card_to_embedding_text(card)
+        embedding = self.embedding_client.embed(embedding_text)
+        title_match = self._find_memory_by_title(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            project_id=project_id,
+            title=title,
+        )
+        if title_match:
+            return {
+                "type": "title_conflict",
+                "memory": {
+                    "memory_id": title_match.id,
+                    "title": title_match.title,
+                    "project_id": title_match.project_id,
+                    "status": title_match.status,
+                    "version": title_match.version,
+                    "updated_at": title_match.updated_at.isoformat(),
+                },
+            }
+
+        match = self._find_similar_memory(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            project_id=project_id,
+            embedding=embedding,
+        )
+        if match and round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold:
+            return {
+                "type": "similar_memory_detected",
+                "memory": {
+                    "memory_id": match.memory.id,
+                    "title": match.memory.title,
+                    "project_id": match.memory.project_id,
+                    "status": match.memory.status,
+                    "version": match.memory.version,
+                    "updated_at": match.memory.updated_at.isoformat(),
+                    "score": round(match.score, 4),
+                },
+            }
+        return None
 
     def list_admin_memories(self, req: AdminMemoryListRequest) -> AdminMemoryListResponse:
         q = select(MemoryItem).where(MemoryItem.tenant_id == req.tenant_id)

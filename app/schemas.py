@@ -128,6 +128,7 @@ class CommitMemoryRequest(BaseModel):
     user_rating: int = Field(ge=1, le=5)
     edited_content: MemoryCard | None = None
     visibility: str = "private"
+    ignore_similar_conflict: bool = False
 
 
 class CommitMemoryResponse(BaseModel):

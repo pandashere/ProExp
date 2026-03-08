@@ -33,6 +33,7 @@ from app.schemas import (
     StatsRequest,
     UserInsightsRequest,
     UserMemoryListRequest,
+    UserMemoryUpdateRequest,
 )
 from app.services.memory_service import MemoryService
 
@@ -244,6 +245,62 @@ def _get_user_project_ids(user_id: str, tenant_id: str = "default") -> list[str]
         db.close()
 
 
+def _load_owned_memory(memory_id: str, user_id: str, tenant_id: str = "default") -> dict[str, Any] | None:
+    from app.models import MemoryItem
+
+    db_module.get_engine()
+    db = db_module.SessionLocal()
+    try:
+        memory = db.scalar(
+            select(MemoryItem)
+            .where(MemoryItem.tenant_id == tenant_id)
+            .where(MemoryItem.id == memory_id)
+            .where(MemoryItem.user_id == user_id)
+        )
+        if not memory:
+            return None
+        return {
+            "memory_id": memory.id,
+            "project_id": memory.project_id,
+            "title": memory.title,
+            "solutions": memory.solutions or "",
+            "trouble_shooting": memory.trouble_shooting or "",
+            "visibility": memory.visibility,
+            "version": memory.version,
+            "status": memory.status,
+            "updated_at": memory.updated_at.isoformat(),
+        }
+    finally:
+        db.close()
+
+
+def _build_memory_conflict_guidance(*, conflict_type: str, conflict_memory: dict[str, Any], tool_name: str, retry_args: dict[str, Any] | None = None) -> dict[str, Any]:
+    guidance = {
+        "status": "confirmation_required",
+        "conflict_type": conflict_type,
+        "conflicting_memory": conflict_memory,
+        "note": "If you decide to update an existing memory, always call `memory_get` first and reorganize the current memory into a new final version before `memory_update`.",
+        "options": [
+            {"action": "abandon", "description": "Do not submit this memory yet."},
+            {
+                "action": "update_existing",
+                "tool": "memory_update",
+                "required_params": ["session_token", "memory_id"],
+                "optional_params": ["title", "solutions", "trouble_shooting", "visibility", "new_project_id"],
+            },
+        ],
+    }
+    if retry_args is not None:
+        guidance["options"].append(
+            {
+                "action": "force_create",
+                "tool": tool_name,
+                "retry_params": retry_args,
+            }
+        )
+    return guidance
+
+
 def _build_session_context(
     *,
     tenant_id: str,
@@ -392,7 +449,9 @@ def memory_commit(
     tenant_id: str = "default",
     edited_content: dict[str, Any] | None = None,
     visibility: str = "private",
+    ignore_similar_conflict: bool = False,
 ) -> dict[str, Any]:
+    card_payload = edited_content or None
     req = CommitMemoryRequest(
         tenant_id=tenant_id,
         user_id=user_id,
@@ -401,8 +460,50 @@ def memory_commit(
         user_rating=user_rating,
         edited_content=MemoryCard(**edited_content) if edited_content else None,
         visibility=visibility,
+        ignore_similar_conflict=ignore_similar_conflict,
     )
     with service_context() as service:
+        if card_payload:
+            conflict = service.inspect_memory_conflict(
+                tenant_id=tenant_id,
+                user_id=user_id,
+                project_id=project_id,
+                title=card_payload["title"],
+                solutions=card_payload.get("solutions", ""),
+                trouble_shooting=card_payload.get("trouble_shooting", ""),
+            )
+            if conflict and conflict["type"] == "title_conflict":
+                return {
+                    "committed": False,
+                    "action": "confirmation_required",
+                    "reason": "title_conflict",
+                    **_build_memory_conflict_guidance(
+                        conflict_type="title_conflict",
+                        conflict_memory=conflict["memory"],
+                        tool_name="memory_commit",
+                    ),
+                }
+            if conflict and conflict["type"] == "similar_memory_detected" and not ignore_similar_conflict:
+                return {
+                    "committed": False,
+                    "action": "confirmation_required",
+                    "reason": "similar_memory_detected",
+                    **_build_memory_conflict_guidance(
+                        conflict_type="similar_memory_detected",
+                        conflict_memory=conflict["memory"],
+                        tool_name="memory_commit",
+                        retry_args={
+                            "draft_id": draft_id,
+                            "user_rating": user_rating,
+                            "user_id": user_id,
+                            "project_id": project_id,
+                            "tenant_id": tenant_id,
+                            "edited_content": edited_content,
+                            "visibility": visibility,
+                            "ignore_similar_conflict": True,
+                        },
+                    ),
+                }
         try:
             resp = service.commit_draft(req)
         except DraftNotFoundError:
@@ -612,6 +713,7 @@ def memory_upload(
     solutions: str = "",
     trouble_shooting: str = "",
     tenant_id: str = "default",
+    ignore_similar_conflict: bool = False,
 ) -> dict[str, Any]:
     user_id = _resolve_session(session_token, tenant_id)
     if not user_id:
@@ -643,10 +745,96 @@ def memory_upload(
         visibility="private",
     )
     with service_context() as service:
+        conflict = service.inspect_memory_conflict(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            project_id=project_id,
+            title=title,
+            solutions=solutions,
+            trouble_shooting=trouble_shooting,
+        )
+        if conflict and conflict["type"] == "title_conflict":
+            return _build_memory_conflict_guidance(
+                conflict_type="title_conflict",
+                conflict_memory=conflict["memory"],
+                tool_name="memory_upload",
+            )
+        if conflict and conflict["type"] == "similar_memory_detected" and not ignore_similar_conflict:
+            return _build_memory_conflict_guidance(
+                conflict_type="similar_memory_detected",
+                conflict_memory=conflict["memory"],
+                tool_name="memory_upload",
+                retry_args={
+                    "session_token": "<same_session_token>",
+                    "title": title,
+                    "solutions": solutions,
+                    "trouble_shooting": trouble_shooting,
+                    "tenant_id": tenant_id,
+                    "ignore_similar_conflict": True,
+                },
+            )
         resp = service.user_direct_create_memory(req)
     result = resp.model_dump(mode="json")
     result["user_id"] = user_id
     result["project_id"] = project_id
+    return result
+
+
+@mcp.tool(
+    description=(
+        "Update one of the authenticated user's existing memories by exact `memory_id`. "
+        "Before updating, call `memory_get` first and reorganize the current memory into a new final version."
+    )
+)
+def memory_update(
+    session_token: str,
+    memory_id: str,
+    title: str | None = None,
+    solutions: str | None = None,
+    trouble_shooting: str | None = None,
+    visibility: str | None = None,
+    new_project_id: str | None = None,
+    tenant_id: str = "default",
+) -> dict[str, Any]:
+    user_id = _resolve_session(session_token, tenant_id)
+    if not user_id:
+        return {
+            "updated": False,
+            "memory_id": memory_id,
+            "status": "unauthorized",
+            "user_id": None,
+            "reason": "invalid or expired session token",
+        }
+
+    owned_memory = _load_owned_memory(memory_id, user_id, tenant_id)
+    if not owned_memory:
+        return {
+            "updated": False,
+            "memory_id": memory_id,
+            "status": "not_found",
+            "user_id": user_id,
+            "reason": "memory_not_found_or_not_owned",
+        }
+
+    req = UserMemoryUpdateRequest(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        project_id=owned_memory["project_id"],
+        memory_id=memory_id,
+        title=title,
+        solutions=solutions,
+        trouble_shooting=trouble_shooting,
+        visibility=visibility,
+        new_project_id=new_project_id,
+    )
+    with service_context() as service:
+        try:
+            resp = service.user_update_memory(req)
+        except MemoryNotFoundError:
+            return {"updated": False, "memory_id": memory_id, "status": "not_found", "user_id": user_id}
+    result = resp.model_dump(mode="json")
+    result["updated"] = True
+    result["user_id"] = user_id
     return result
 
 

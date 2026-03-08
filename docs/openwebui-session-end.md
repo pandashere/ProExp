@@ -22,14 +22,16 @@
 
 1. 用户点击“结束并沉淀经验”
 2. Open WebUI 组装结构化上下文包：
-- `conversation_window`: 最近 12~20 轮
-- `tool_trace`: 命令、错误、退出码、改动文件
-- `artifact_diff`: 本会话关键文件变更摘要
-- `user_feedback`: 是否解决（可选）
+- `conversation_window`：最近 12~20 轮
+- `tool_trace`：命令、错误、退出码、改动文件
+- `artifact_diff`：本会话关键文件变更摘要
+- `user_feedback`：是否解决（可选）
 3. 调用 `/v1/memory/session/finalize`
 - 参数建议：`auto_commit=false`（先生成草稿）
 4. 前端弹出草稿确认框（可编辑）+ 评分（1~5）
-5. 用户确认后调用 `/v1/memory/commit`（可附带 `visibility/group_id`）
+5. 用户确认后调用 `/v1/memory/commit`
+- 可附带 `visibility`
+- 若要提交为项目经验，设置 `visibility="group"`，并保持当前 `project_id` 为目标项目
 6. 下一次同项目会话开始时调用 `/v1/memory/retrieve` 回注 TopK 经验
 
 ## 为什么不建议 session-end 直接 auto commit
@@ -67,9 +69,9 @@
 
 1. 新增一个会话结束动作按钮
 2. 新增一个“经验草稿确认弹窗”
-- 可编辑字段：title/problem/root_cause/steps/verification
+- 可编辑字段：title / problem / root_cause / steps / verification
 - 必填：评分（1~5）
- - 可选：可见范围（private/group）与分组选择
+- 可选：可见范围（`private` / `group`）
 3. 会话启动时增加一次 `/retrieve` 调用，并把结果以 system/tool context 注入 agent
 
 ## 接口调用示例
@@ -102,7 +104,8 @@ curl -X POST http://127.0.0.1:8080/v1/memory/commit \
     "user_id": "u1",
     "project_id": "proj-a",
     "draft_id": "<draft_id>",
-    "user_rating": 4
+    "user_rating": 4,
+    "visibility": "private"
   }'
 ```
 

@@ -88,6 +88,39 @@ class MemoryItem(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class EmbeddingSpace(Base):
+    __tablename__ = "embedding_space"
+
+    space_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(64), default="configured")
+    model: Mapped[str] = mapped_column(String(160), index=True)
+    dimension: Mapped[int] = mapped_column(Integer)
+    metric: Mapped[str] = mapped_column(String(32), default="cosine")
+    input_version: Mapped[str] = mapped_column(String(64), default="card_v1")
+    status: Mapped[str] = mapped_column(String(32), default="active", index=True)
+    is_default_write: Mapped[bool] = mapped_column(default=True)
+    is_default_query: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class MemoryEmbedding(Base):
+    __tablename__ = "memory_embedding"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    tenant_id: Mapped[str] = mapped_column(String(128), index=True, default="default")
+    memory_id: Mapped[str] = mapped_column(String(36), index=True)
+    embedding_space_id: Mapped[str] = mapped_column(String(160), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    content_version: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(32), default="active", index=True)
+    generation_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    embedding: Mapped[list[float] | None] = mapped_column(EmbeddingType(), nullable=True)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class MemoryEvent(Base):
     __tablename__ = "memory_event"
 

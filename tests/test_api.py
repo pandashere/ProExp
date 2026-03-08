@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session as SaSession
 
 from app.db import get_engine
 from app.main import app
-from app.models import ProjectConfig, ProjectMember
+from app.models import MemoryEmbedding, MemoryItem, ProjectConfig, ProjectMember
 from app.projects import private_project_id_for_user
 
 
@@ -204,6 +204,130 @@ def test_admin_bootstrap_requires_admin_key() -> None:
         assert "project_ids" in body
         assert "user_ids" in body
         assert "memories" in body
+
+
+def test_admin_embedding_spaces_and_preview_skip_existing() -> None:
+    user_id = "embed-admin-user"
+    project_id = "embed-admin-project"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "embed-s1"))
+        draft_id = draft_resp.json()["draft_id"]
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_id,
+                "user_rating": 4,
+            },
+        )
+        memory_id = commit_resp.json()["memory_id"]
+
+        spaces_resp = client.post(
+            "/v1/admin/embedding/spaces/list",
+            json={"tenant_id": "default"},
+            headers=ADMIN_HEADERS,
+        )
+        assert spaces_resp.status_code == 200
+        items = spaces_resp.json()["items"]
+        assert items
+        default_space = next(item for item in items if item["is_default_write"])
+
+        preview = client.post(
+            "/v1/admin/embedding/rebuild/preview",
+            json={"tenant_id": "default", "memory_ids": [memory_id], "space_id": default_space["space_id"]},
+            headers=ADMIN_HEADERS,
+        )
+        assert preview.status_code == 200
+        body = preview.json()
+        assert body["rebuild_count"] == 0
+        assert body["skipped_count"] == 1
+        assert body["items"][0]["reason"] == "same_hash_active_exists"
+
+
+def test_admin_embedding_preview_detects_content_change_and_rebuilds() -> None:
+    user_id = "embed-change-user"
+    project_id = "embed-change-project"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "embed-s2"))
+        draft_id = draft_resp.json()["draft_id"]
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_id,
+                "user_rating": 4,
+            },
+        )
+        memory_id = commit_resp.json()["memory_id"]
+
+        db = SaSession(get_engine())
+        try:
+            memory = db.scalar(select(MemoryItem).where(MemoryItem.id == memory_id))
+            assert memory is not None
+            memory.title = "changed title after embedding"
+            db.commit()
+        finally:
+            db.close()
+
+        preview = client.post(
+            "/v1/admin/embedding/rebuild/preview",
+            json={"tenant_id": "default", "memory_ids": [memory_id]},
+            headers=ADMIN_HEADERS,
+        )
+        assert preview.status_code == 200
+        assert preview.json()["rebuild_count"] == 1
+        assert preview.json()["items"][0]["reason"] == "content_changed_since_last_embedding"
+
+        rebuild = client.post(
+            "/v1/admin/embedding/rebuild",
+            json={"tenant_id": "default", "memory_ids": [memory_id]},
+            headers=ADMIN_HEADERS,
+        )
+        assert rebuild.status_code == 200
+        assert rebuild.json()["rebuilt_count"] == 1
+
+        db = SaSession(get_engine())
+        try:
+            row = db.scalar(select(MemoryEmbedding).where(MemoryEmbedding.memory_id == memory_id).where(MemoryEmbedding.status == "active"))
+            assert row is not None
+        finally:
+            db.close()
+
+
+def test_admin_embedding_rebuild_force_rebuilds_even_when_current() -> None:
+    user_id = "embed-force-user"
+    project_id = "embed-force-project"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "embed-s3"))
+        draft_id = draft_resp.json()["draft_id"]
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_id,
+                "user_rating": 4,
+            },
+        )
+        memory_id = commit_resp.json()["memory_id"]
+
+        rebuild = client.post(
+            "/v1/admin/embedding/rebuild",
+            json={"tenant_id": "default", "memory_ids": [memory_id], "force": True},
+            headers=ADMIN_HEADERS,
+        )
+        assert rebuild.status_code == 200
+        body = rebuild.json()
+        assert body["rebuilt_count"] == 1
+        assert body["items"][0]["reason"] == "rebuilt"
 
 
 def test_missing_resources_and_invalid_share_mode_are_mapped() -> None:

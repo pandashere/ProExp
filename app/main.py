@@ -16,6 +16,12 @@ from app.schemas import (
     DismissShareResponse,
     AdminBootstrapRequest,
     AdminBootstrapResponse,
+    AdminEmbeddingRebuildPreviewRequest,
+    AdminEmbeddingRebuildPreviewResponse,
+    AdminEmbeddingRebuildRequest,
+    AdminEmbeddingRebuildResponse,
+    AdminEmbeddingSpaceListRequest,
+    AdminEmbeddingSpaceListResponse,
     AdminDeleteProjectRequest,
     AdminDeleteProjectResponse,
     AdminResetPasswordRequest,
@@ -284,6 +290,33 @@ def admin_memory_list(req: AdminMemoryListRequest, _: None = Depends(verify_admi
 @app.post("/v1/admin/memory/update", response_model=AdminMemoryUpdateResponse)
 def admin_memory_update(req: AdminMemoryUpdateRequest, _: None = Depends(verify_admin_request_auth), service: MemoryService = Depends(get_memory_service)) -> AdminMemoryUpdateResponse:
     return service.admin_update_memory(req)
+
+
+@app.post("/v1/admin/embedding/spaces/list", response_model=AdminEmbeddingSpaceListResponse)
+def admin_embedding_spaces(
+    req: AdminEmbeddingSpaceListRequest,
+    _: None = Depends(verify_admin_request_auth),
+    service: MemoryService = Depends(get_memory_service),
+) -> AdminEmbeddingSpaceListResponse:
+    return service.list_embedding_spaces(req)
+
+
+@app.post("/v1/admin/embedding/rebuild/preview", response_model=AdminEmbeddingRebuildPreviewResponse)
+def admin_embedding_rebuild_preview(
+    req: AdminEmbeddingRebuildPreviewRequest,
+    _: None = Depends(verify_admin_request_auth),
+    service: MemoryService = Depends(get_memory_service),
+) -> AdminEmbeddingRebuildPreviewResponse:
+    return service.preview_embedding_rebuild(req)
+
+
+@app.post("/v1/admin/embedding/rebuild", response_model=AdminEmbeddingRebuildResponse)
+def admin_embedding_rebuild(
+    req: AdminEmbeddingRebuildRequest,
+    _: None = Depends(verify_admin_request_auth),
+    service: MemoryService = Depends(get_memory_service),
+) -> AdminEmbeddingRebuildResponse:
+    return service.rebuild_embeddings(req)
 
 
 @app.post("/v1/admin/share/list", response_model=ShareListResponse)

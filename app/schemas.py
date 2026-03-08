@@ -405,6 +405,10 @@ class MemoryMetricItem(BaseModel):
     update_frequency_per_30d: float
     updated_at: datetime
     last_retrieve_at: datetime | None = None
+    embedding_space_id: str | None = None
+    embedding_status: str | None = None
+    embedding_content_hash_matches: bool | None = None
+    embedding_generated_at: datetime | None = None
 
 
 class UserMemoryListRequest(BaseModel):
@@ -451,6 +455,80 @@ class AdminMemoryUpdateResponse(BaseModel):
     version: int
     status: str
     visibility: str
+
+
+class EmbeddingSpaceRecord(BaseModel):
+    space_id: str
+    provider: str
+    model: str
+    dimension: int
+    metric: str
+    input_version: str
+    status: str
+    is_default_write: bool = False
+    is_default_query: bool = False
+
+
+class AdminEmbeddingSpaceListRequest(BaseModel):
+    tenant_id: str = "default"
+
+
+class AdminEmbeddingSpaceListResponse(BaseModel):
+    items: list[EmbeddingSpaceRecord]
+
+
+class AdminEmbeddingRebuildPreviewRequest(BaseModel):
+    tenant_id: str = "default"
+    memory_ids: list[str] = Field(default_factory=list)
+    user_id: str | None = None
+    project_id: str | None = None
+    status: str | None = None
+    visibility: str | None = None
+    space_id: str | None = None
+    force: bool = False
+    limit: int = Field(default=200, ge=1, le=2000)
+
+
+class AdminEmbeddingRebuildItem(BaseModel):
+    memory_id: str
+    title: str
+    project_id: str
+    user_id: str
+    action: str
+    reason: str
+    space_id: str
+    content_hash: str
+
+
+class AdminEmbeddingRebuildPreviewResponse(BaseModel):
+    space: EmbeddingSpaceRecord
+    total: int
+    rebuild_count: int
+    skipped_count: int
+    force: bool = False
+    items: list[AdminEmbeddingRebuildItem]
+
+
+class AdminEmbeddingRebuildRequest(BaseModel):
+    tenant_id: str = "default"
+    memory_ids: list[str] = Field(default_factory=list)
+    user_id: str | None = None
+    project_id: str | None = None
+    status: str | None = None
+    visibility: str | None = None
+    space_id: str | None = None
+    force: bool = False
+    limit: int = Field(default=200, ge=1, le=2000)
+
+
+class AdminEmbeddingRebuildResponse(BaseModel):
+    space: EmbeddingSpaceRecord
+    total: int
+    rebuilt_count: int
+    skipped_count: int
+    failed_count: int
+    force: bool = False
+    items: list[AdminEmbeddingRebuildItem]
 
 
 class UserInsightsRequest(BaseModel):

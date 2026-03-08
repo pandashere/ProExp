@@ -19,7 +19,9 @@ from app.errors import (
 )
 from app.locks import scoped_lock
 from app.models import (
+    EmbeddingSpace,
     MemoryDraft,
+    MemoryEmbedding,
     MemoryEvent,
     MemoryItem,
     MemoryShare,
@@ -36,6 +38,14 @@ from app.schemas import (
     DismissShareResponse,
     AdminBootstrapRequest,
     AdminBootstrapResponse,
+    AdminEmbeddingRebuildItem,
+    AdminEmbeddingRebuildPreviewRequest,
+    AdminEmbeddingRebuildPreviewResponse,
+    AdminEmbeddingRebuildRequest,
+    AdminEmbeddingRebuildResponse,
+    EmbeddingSpaceRecord,
+    AdminEmbeddingSpaceListRequest,
+    AdminEmbeddingSpaceListResponse,
     AdminDeleteProjectRequest,
     AdminDeleteProjectResponse,
     AdminDeleteUserRequest,
@@ -109,6 +119,13 @@ from app.schemas import (
     UserMemoryRestoreResponse,
 )
 from app.retrieval import CandidateMemory, RetrievalService
+from app.embedding_utils import (
+    DEFAULT_EMBEDDING_INPUT_VERSION,
+    DEFAULT_EMBEDDING_METRIC,
+    default_embedding_space_id,
+    embedding_text_and_hash,
+    memory_card_from_fields,
+)
 from app.services.embedding_client import EmbeddingClient, cosine_similarity
 from app.services.contracts import EmbeddingProvider, MemoryCardExtractor
 from app.services.llm_client import LLMExtractor
@@ -149,6 +166,199 @@ class MemoryService:
         self.extractor = extractor or LLMExtractor(settings)
         self.embedding_client = embedding_client or EmbeddingClient(settings)
         self.retrieval_service = retrieval_service or RetrievalService(db, settings, self.embedding_client)
+
+    def _default_space_id(self) -> str:
+        return default_embedding_space_id(self.settings)
+
+    def _embedding_space_record(self, space: EmbeddingSpace) -> EmbeddingSpaceRecord:
+        return EmbeddingSpaceRecord(
+            space_id=space.space_id,
+            provider=space.provider,
+            model=space.model,
+            dimension=space.dimension,
+            metric=space.metric,
+            input_version=space.input_version,
+            status=space.status,
+            is_default_write=space.is_default_write,
+            is_default_query=space.is_default_query,
+        )
+
+    def _ensure_default_embedding_space(self) -> EmbeddingSpace:
+        space_id = self._default_space_id()
+        space = self.db.scalar(select(EmbeddingSpace).where(EmbeddingSpace.space_id == space_id))
+        if space:
+            return space
+        space = EmbeddingSpace(
+            space_id=space_id,
+            provider="configured",
+            model=self.settings.embedding_model,
+            dimension=self.settings.embedding_dimension,
+            metric=DEFAULT_EMBEDDING_METRIC,
+            input_version=DEFAULT_EMBEDDING_INPUT_VERSION,
+            status="active",
+            is_default_write=True,
+            is_default_query=True,
+        )
+        self.db.add(space)
+        self.db.flush()
+        return space
+
+    def _memory_card_for_embedding(self, memory: MemoryItem) -> MemoryCard:
+        return memory_card_from_fields(
+            title=memory.title,
+            solutions=memory.solutions or "",
+            trouble_shooting=memory.trouble_shooting or "",
+            applicability=list(memory.applicability or []),
+            anti_patterns=list(memory.anti_patterns or []),
+            confidence=memory.confidence or 0.8,
+        )
+
+    def _active_embedding_record(self, tenant_id: str, memory_id: str, space_id: str) -> MemoryEmbedding | None:
+        return self.db.scalar(
+            select(MemoryEmbedding)
+            .where(MemoryEmbedding.tenant_id == tenant_id)
+            .where(MemoryEmbedding.memory_id == memory_id)
+            .where(MemoryEmbedding.embedding_space_id == space_id)
+            .where(MemoryEmbedding.status == "active")
+            .order_by(MemoryEmbedding.generated_at.desc(), MemoryEmbedding.updated_at.desc())
+        )
+
+    def _mark_embeddings_stale(self, tenant_id: str, memory_id: str, content_hash: str) -> int:
+        rows = list(
+            self.db.scalars(
+                select(MemoryEmbedding)
+                .where(MemoryEmbedding.tenant_id == tenant_id)
+                .where(MemoryEmbedding.memory_id == memory_id)
+                .where(MemoryEmbedding.status == "active")
+            )
+        )
+        changed = 0
+        for row in rows:
+            if row.content_hash != content_hash:
+                row.status = "stale"
+                changed += 1
+        return changed
+
+    def _upsert_embedding_record(
+        self,
+        *,
+        tenant_id: str,
+        memory_id: str,
+        space_id: str,
+        embedding: list[float] | None,
+        content_hash: str,
+        generation_error: str | None = None,
+        status: str = "active",
+    ) -> MemoryEmbedding:
+        record = self._active_embedding_record(tenant_id, memory_id, space_id)
+        if not record:
+            record = self.db.scalar(
+                select(MemoryEmbedding)
+                .where(MemoryEmbedding.tenant_id == tenant_id)
+                .where(MemoryEmbedding.memory_id == memory_id)
+                .where(MemoryEmbedding.embedding_space_id == space_id)
+                .order_by(MemoryEmbedding.generated_at.desc(), MemoryEmbedding.updated_at.desc())
+            )
+        if not record:
+            import uuid
+
+            record = MemoryEmbedding(
+                id=str(uuid.uuid4()),
+                tenant_id=tenant_id,
+                memory_id=memory_id,
+                embedding_space_id=space_id,
+                content_hash=content_hash,
+                content_version=1,
+                status=status,
+                generation_error=generation_error,
+                embedding=embedding,
+                generated_at=datetime.now(timezone.utc),
+            )
+            self.db.add(record)
+            self.db.flush()
+            return record
+
+        record.content_hash = content_hash
+        record.content_version = int(record.content_version or 0) + 1
+        record.status = status
+        record.generation_error = generation_error
+        record.embedding = embedding
+        record.generated_at = datetime.now(timezone.utc)
+        self.db.flush()
+        return record
+
+    def _sync_default_embedding_for_memory(self, memory: MemoryItem, embedding: list[float]) -> None:
+        space = self._ensure_default_embedding_space()
+        _, content_hash = embedding_text_and_hash(self._memory_card_for_embedding(memory))
+        self._mark_embeddings_stale(memory.tenant_id, memory.id, content_hash)
+        self._upsert_embedding_record(
+            tenant_id=memory.tenant_id,
+            memory_id=memory.id,
+            space_id=space.space_id,
+            embedding=embedding,
+            content_hash=content_hash,
+            status="active",
+        )
+
+    def _clone_embedding_records(self, source: MemoryItem, cloned: MemoryItem) -> None:
+        source_records = list(
+            self.db.scalars(
+                select(MemoryEmbedding)
+                .where(MemoryEmbedding.tenant_id == source.tenant_id)
+                .where(MemoryEmbedding.memory_id == source.id)
+                .where(MemoryEmbedding.status == "active")
+            )
+        )
+        if source_records:
+            for source_record in source_records:
+                self._upsert_embedding_record(
+                    tenant_id=cloned.tenant_id,
+                    memory_id=cloned.id,
+                    space_id=source_record.embedding_space_id,
+                    embedding=list(source_record.embedding or []) if source_record.embedding else None,
+                    content_hash=source_record.content_hash,
+                    status="active",
+                )
+            return
+
+        if cloned.embedding:
+            self._sync_default_embedding_for_memory(cloned, cloned.embedding)
+
+    def _embedding_status_map(self, memories: list[MemoryItem]) -> dict[str, dict[str, object]]:
+        if not memories:
+            return {}
+        space_id = self._default_space_id()
+        memory_ids = [memory.id for memory in memories]
+        rows = list(
+            self.db.scalars(
+                select(MemoryEmbedding)
+                .where(MemoryEmbedding.memory_id.in_(memory_ids))
+                .where(MemoryEmbedding.embedding_space_id == space_id)
+                .order_by(MemoryEmbedding.generated_at.desc(), MemoryEmbedding.updated_at.desc())
+            )
+        )
+        latest: dict[str, MemoryEmbedding] = {}
+        for row in rows:
+            latest.setdefault(row.memory_id, row)
+        output: dict[str, dict[str, object]] = {}
+        for memory in memories:
+            row = latest.get(memory.id)
+            expected_hash = embedding_text_and_hash(self._memory_card_for_embedding(memory))[1]
+            if row:
+                output[memory.id] = {
+                    "space_id": row.embedding_space_id,
+                    "status": row.status,
+                    "hash_matches": row.content_hash == expected_hash,
+                    "generated_at": row.generated_at,
+                }
+            else:
+                output[memory.id] = {
+                    "space_id": space_id,
+                    "status": "legacy_only" if memory.embedding else "missing",
+                    "hash_matches": None,
+                    "generated_at": None,
+                }
+        return output
 
     def create_draft(self, req: DraftMemoryRequest) -> DraftMemoryResponse:
         context = req.session_context
@@ -357,6 +567,7 @@ class MemoryService:
                     event_type,
                     event_delta,
                 )
+                self._sync_default_embedding_for_memory(memory, embedding)
             else:
                 memory = MemoryItem(
                     tenant_id=req.tenant_id,
@@ -379,6 +590,7 @@ class MemoryService:
                 )
                 self.db.add(memory)
                 self.db.flush()
+                self._sync_default_embedding_for_memory(memory, embedding)
                 self._log_event(memory.id, "create", {"from_draft_id": draft.id, "visibility": normalized_visibility})
                 action = "created"
 
@@ -672,6 +884,7 @@ class MemoryService:
             )
             self.db.add(cloned)
             self.db.flush()
+            self._clone_embedding_records(source, cloned)
 
             if is_project_share:
                 marker_share = MemoryShare(
@@ -983,6 +1196,7 @@ class MemoryService:
                     anti_patterns=list(memory.anti_patterns or []),
                 )
                 memory.embedding = self.embedding_client.embed(card_to_embedding_text(card))
+                self._sync_default_embedding_for_memory(memory, memory.embedding)
             except Exception:
                 pass
             memory.version += 1
@@ -1019,15 +1233,19 @@ class MemoryService:
             raise MemoryNotFoundError()
 
         changed = False
+        content_changed = False
         if req.title is not None:
             memory.title = req.title
             changed = True
+            content_changed = True
         if req.solutions is not None:
             memory.solutions = req.solutions
             changed = True
+            content_changed = True
         if req.trouble_shooting is not None:
             memory.trouble_shooting = req.trouble_shooting
             changed = True
+            content_changed = True
         if req.visibility is not None:
             normalized_visibility = req.visibility.lower().strip()
             if normalized_visibility in {"private", "group"}:
@@ -1068,6 +1286,20 @@ class MemoryService:
 
         if changed:
             before_snapshot = self._snapshot_memory(memory)
+            if content_changed:
+                card = self._memory_card_for_embedding(memory)
+                embedding_text, content_hash = embedding_text_and_hash(card)
+                embedding = self.embedding_client.embed(embedding_text)
+                memory.embedding = embedding
+                self._mark_embeddings_stale(req.tenant_id, memory.id, content_hash)
+                self._upsert_embedding_record(
+                    tenant_id=req.tenant_id,
+                    memory_id=memory.id,
+                    space_id=self._ensure_default_embedding_space().space_id,
+                    embedding=embedding,
+                    content_hash=content_hash,
+                    status="active",
+                )
             memory.version += 1
             self._log_event(memory.id, "user_update", {"before_snapshot": before_snapshot, "after_snapshot": self._snapshot_memory(memory)}, operator="user")
             self.db.commit()
@@ -1131,6 +1363,7 @@ class MemoryService:
         )
         self.db.add(memory)
         self.db.flush()
+        self._sync_default_embedding_for_memory(memory, embedding)
         self._log_event(memory.id, "create", {"source": "user_direct_create", "visibility": visibility}, operator="user")
         self.db.commit()
         return UserDirectCreateMemoryResponse(
@@ -1364,21 +1597,27 @@ class MemoryService:
 
         before_snapshot = self._snapshot_memory(memory)
         changed = False
+        content_changed = False
         if req.title is not None:
             memory.title = req.title
             changed = True
+            content_changed = True
         if req.solutions is not None:
             memory.solutions = req.solutions
             changed = True
+            content_changed = True
         if req.trouble_shooting is not None:
             memory.trouble_shooting = req.trouble_shooting
             changed = True
+            content_changed = True
         if req.applicability is not None:
             memory.applicability = req.applicability
             changed = True
+            content_changed = True
         if req.anti_patterns is not None:
             memory.anti_patterns = req.anti_patterns
             changed = True
+            content_changed = True
         if req.status is not None:
             if req.status not in VALID_STATUSES:
                 raise InvalidRequestError(f"invalid status '{req.status}'; must be one of {sorted(VALID_STATUSES)}")
@@ -1394,6 +1633,20 @@ class MemoryService:
             changed = True
 
         if changed:
+            if content_changed:
+                card = self._memory_card_for_embedding(memory)
+                embedding_text, content_hash = embedding_text_and_hash(card)
+                embedding = self.embedding_client.embed(embedding_text)
+                memory.embedding = embedding
+                self._mark_embeddings_stale(req.tenant_id, memory.id, content_hash)
+                self._upsert_embedding_record(
+                    tenant_id=req.tenant_id,
+                    memory_id=memory.id,
+                    space_id=self._ensure_default_embedding_space().space_id,
+                    embedding=embedding,
+                    content_hash=content_hash,
+                    status="active",
+                )
             memory.version += 1
             changed_fields = {
                 key: value
@@ -1416,6 +1669,186 @@ class MemoryService:
             version=memory.version,
             status=memory.status,
             visibility=memory.visibility,
+        )
+
+    def list_embedding_spaces(self, req: AdminEmbeddingSpaceListRequest) -> AdminEmbeddingSpaceListResponse:
+        self._ensure_default_embedding_space()
+        spaces = list(self.db.scalars(select(EmbeddingSpace).order_by(EmbeddingSpace.space_id)))
+        return AdminEmbeddingSpaceListResponse(items=[self._embedding_space_record(space) for space in spaces])
+
+    def _resolve_embedding_space(self, tenant_id: str, space_id: str | None) -> EmbeddingSpace:
+        if not space_id:
+            return self._ensure_default_embedding_space()
+        space = self.db.scalar(select(EmbeddingSpace).where(EmbeddingSpace.space_id == space_id))
+        if not space:
+            raise InvalidRequestError(f"embedding space '{space_id}' not found")
+        return space
+
+    def _list_embedding_target_memories(
+        self,
+        *,
+        tenant_id: str,
+        memory_ids: list[str],
+        user_id: str | None,
+        project_id: str | None,
+        status: str | None,
+        visibility: str | None,
+        limit: int,
+    ) -> list[MemoryItem]:
+        q = select(MemoryItem).where(MemoryItem.tenant_id == tenant_id)
+        if memory_ids:
+            q = q.where(MemoryItem.id.in_(memory_ids))
+        if user_id:
+            q = q.where(MemoryItem.user_id == user_id)
+        if project_id:
+            q = q.where(MemoryItem.project_id == project_id)
+        if status:
+            q = q.where(MemoryItem.status == status)
+        if visibility:
+            q = q.where(MemoryItem.visibility == visibility)
+        return list(self.db.scalars(q.limit(limit)))
+
+    def _build_embedding_rebuild_items(
+        self,
+        memories: list[MemoryItem],
+        *,
+        space: EmbeddingSpace,
+        force: bool,
+    ) -> list[AdminEmbeddingRebuildItem]:
+        items: list[AdminEmbeddingRebuildItem] = []
+        for memory in memories:
+            content_hash = embedding_text_and_hash(self._memory_card_for_embedding(memory))[1]
+            existing = self._active_embedding_record(memory.tenant_id, memory.id, space.space_id)
+            if force:
+                action = "rebuild"
+                reason = "force_requested"
+            elif existing and existing.content_hash == content_hash:
+                action = "skip"
+                reason = "same_hash_active_exists"
+            elif existing:
+                action = "rebuild"
+                reason = "content_changed_since_last_embedding"
+            else:
+                action = "rebuild"
+                reason = "embedding_missing_for_space"
+            items.append(
+                AdminEmbeddingRebuildItem(
+                    memory_id=memory.id,
+                    title=memory.title,
+                    project_id=memory.project_id,
+                    user_id=memory.user_id,
+                    action=action,
+                    reason=reason,
+                    space_id=space.space_id,
+                    content_hash=content_hash,
+                )
+            )
+        return items
+
+    def preview_embedding_rebuild(self, req: AdminEmbeddingRebuildPreviewRequest) -> AdminEmbeddingRebuildPreviewResponse:
+        space = self._resolve_embedding_space(req.tenant_id, req.space_id)
+        memories = self._list_embedding_target_memories(
+            tenant_id=req.tenant_id,
+            memory_ids=req.memory_ids,
+            user_id=req.user_id,
+            project_id=req.project_id,
+            status=req.status,
+            visibility=req.visibility,
+            limit=req.limit,
+        )
+        items = self._build_embedding_rebuild_items(memories, space=space, force=req.force)
+        rebuild_count = len([item for item in items if item.action == "rebuild"])
+        skipped_count = len(items) - rebuild_count
+        return AdminEmbeddingRebuildPreviewResponse(
+            space=self._embedding_space_record(space),
+            total=len(items),
+            rebuild_count=rebuild_count,
+            skipped_count=skipped_count,
+            force=req.force,
+            items=items,
+        )
+
+    def rebuild_embeddings(self, req: AdminEmbeddingRebuildRequest) -> AdminEmbeddingRebuildResponse:
+        preview = self.preview_embedding_rebuild(
+            AdminEmbeddingRebuildPreviewRequest(
+                tenant_id=req.tenant_id,
+                memory_ids=req.memory_ids,
+                user_id=req.user_id,
+                project_id=req.project_id,
+                status=req.status,
+                visibility=req.visibility,
+                space_id=req.space_id,
+                force=req.force,
+                limit=req.limit,
+            )
+        )
+        rebuilt_count = 0
+        failed_count = 0
+        final_items: list[AdminEmbeddingRebuildItem] = []
+        memories = {
+            memory.id: memory
+            for memory in self._list_embedding_target_memories(
+                tenant_id=req.tenant_id,
+                memory_ids=req.memory_ids,
+                user_id=req.user_id,
+                project_id=req.project_id,
+                status=req.status,
+                visibility=req.visibility,
+                limit=req.limit,
+            )
+        }
+        for item in preview.items:
+            if item.action != "rebuild":
+                final_items.append(item)
+                continue
+            memory = memories.get(item.memory_id)
+            if not memory:
+                final_items.append(item.model_copy(update={"action": "failed", "reason": "memory_not_found"}))
+                failed_count += 1
+                continue
+            try:
+                embedding_text = card_to_embedding_text(self._memory_card_for_embedding(memory))
+                embedding = self.embedding_client.embed(embedding_text)
+                self._mark_embeddings_stale(memory.tenant_id, memory.id, item.content_hash)
+                self._upsert_embedding_record(
+                    tenant_id=memory.tenant_id,
+                    memory_id=memory.id,
+                    space_id=preview.space.space_id,
+                    embedding=embedding,
+                    content_hash=item.content_hash,
+                    status="active",
+                )
+                if preview.space.space_id == self._default_space_id():
+                    memory.embedding = embedding
+                self._log_event(
+                    memory.id,
+                    "embedding_rebuild",
+                    {"space_id": preview.space.space_id, "force": req.force, "content_hash": item.content_hash},
+                    operator="admin",
+                )
+                rebuilt_count += 1
+                final_items.append(item.model_copy(update={"reason": "rebuilt"}))
+            except Exception as exc:
+                self._upsert_embedding_record(
+                    tenant_id=memory.tenant_id,
+                    memory_id=memory.id,
+                    space_id=preview.space.space_id,
+                    embedding=None,
+                    content_hash=item.content_hash,
+                    status="failed",
+                    generation_error=str(exc),
+                )
+                failed_count += 1
+                final_items.append(item.model_copy(update={"action": "failed", "reason": str(exc)}))
+        self.db.commit()
+        return AdminEmbeddingRebuildResponse(
+            space=preview.space,
+            total=len(final_items),
+            rebuilt_count=rebuilt_count,
+            skipped_count=len([item for item in final_items if item.action == "skip"]),
+            failed_count=failed_count,
+            force=req.force,
+            items=final_items,
         )
 
     def admin_delete_user(self, req: "AdminDeleteUserRequest") -> "AdminDeleteUserResponse":
@@ -2304,6 +2737,8 @@ class MemoryService:
         for event in events:
             event_index.setdefault(event.memory_id, []).append(event)
 
+        embedding_status_index = self._embedding_status_map(memories)
+
         now = datetime.now(timezone.utc)
         output: list[MemoryMetricItem] = []
         for memory in memories:
@@ -2324,6 +2759,7 @@ class MemoryService:
             useful_feedback_count = len(
                 [evt for evt in feedback_events if isinstance(evt.delta, dict) and evt.delta.get("useful") is True]
             )
+            embedding_status = embedding_status_index.get(memory.id, {})
 
             created_at_utc = self._as_utc(memory.created_at)
             age_days = max((now - created_at_utc).total_seconds() / 86400.0, 1.0)
@@ -2360,6 +2796,10 @@ class MemoryService:
                     update_frequency_per_30d=round(update_frequency, 4),
                     updated_at=memory.updated_at,
                     last_retrieve_at=last_retrieve_at,
+                    embedding_space_id=embedding_status.get("space_id"),
+                    embedding_status=embedding_status.get("status"),
+                    embedding_content_hash_matches=embedding_status.get("hash_matches"),
+                    embedding_generated_at=embedding_status.get("generated_at"),
                 )
             )
 

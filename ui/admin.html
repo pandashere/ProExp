@@ -569,6 +569,10 @@
 
         <div id="memoryBulkBar" class="row hidden" style="margin-top:8px; align-items:center;">
           <span class="refresh-stamp" id="memoryBulkCount">已选 0 条</span>
+          <select id="embeddingSpaceSelect" style="min-width:260px"></select>
+          <label class="checkbox-inline"><input type="checkbox" id="embeddingForceRebuild" /> 强制全部重建</label>
+          <button class="ghost btn-xs" id="previewEmbeddingBtn">预览重建</button>
+          <button class="ghost btn-xs" id="bulkRebuildEmbeddingBtn">批量重建向量</button>
           <button class="warn btn-xs" id="bulkDeprecateBtn">批量废弃</button>
           <button class="ghost btn-xs" id="bulkExportBtn">批量导出</button>
           <button class="ghost btn-xs" id="bulkClearBtn">取消</button>
@@ -576,7 +580,7 @@
 
         <div class="table-wrap" style="margin-top:8px;">
           <table id="memoryTable">
-            <thead><tr><th><input type="checkbox" id="memorySelectAll" /></th><th>标题</th><th>用户</th><th>项目</th><th>范围</th><th>状态</th><th>热度</th><th>更新频次</th><th>版本</th><th>操作</th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="memorySelectAll" /></th><th>标题</th><th>用户</th><th>项目</th><th>范围</th><th>状态</th><th>向量</th><th>热度</th><th>更新频次</th><th>版本</th><th>操作</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -595,7 +599,9 @@
           <textarea id="editTroubleShooting" placeholder="排查过程（可选）"></textarea>
         </div>
         <div class="row" style="margin-top:8px;">
+          <span class="refresh-stamp" id="editEmbeddingStatus">当前向量状态：-</span>
           <button class="ghost" id="cancelEditMemoryBtn">取消</button>
+          <button class="ghost" id="rebuildSelectedEmbeddingBtn">重建当前向量</button>
           <button id="updateMemoryBtn">保存修改</button>
         </div>
       </section>
@@ -621,6 +627,7 @@
         user_ids: [],
         memories: []
       },
+      embeddingSpaces: [],
       pending: 0,
       lastClickedButton: null,
       refreshMarks: {},
@@ -770,6 +777,21 @@
         document.getElementById(id)?.addEventListener('change', loadMemories);
       });
       document.getElementById('updateMemoryBtn')?.addEventListener('click', updateMemory);
+      document.getElementById('previewEmbeddingBtn')?.addEventListener('click', async () => {
+        const ids = Array.from(state.selectedMemoryIds);
+        if (!ids.length) throw new Error('请先选择至少一条经验');
+        await previewEmbeddingRebuild(ids);
+      });
+      document.getElementById('bulkRebuildEmbeddingBtn')?.addEventListener('click', async () => {
+        const ids = Array.from(state.selectedMemoryIds);
+        if (!ids.length) throw new Error('请先选择至少一条经验');
+        await rebuildEmbeddings(ids);
+      });
+      document.getElementById('rebuildSelectedEmbeddingBtn')?.addEventListener('click', async () => {
+        const memoryId = document.getElementById('editMemoryId')?.value;
+        if (!memoryId) throw new Error('请先选择一条经验');
+        await rebuildEmbeddings([memoryId]);
+      });
       document.getElementById('cancelEditMemoryBtn')?.addEventListener('click', clearMemoryEditor);
       document.getElementById('memorySelectAll')?.addEventListener('change', toggleSelectAllMemories);
       document.getElementById('bulkDeprecateBtn')?.addEventListener('click', bulkDeprecateMemories);
@@ -852,6 +874,7 @@
       document.getElementById('editVisibility').value = '';
       document.getElementById('editSolutions').value = '';
       document.getElementById('editTroubleShooting').value = '';
+      document.getElementById('editEmbeddingStatus').textContent = '当前向量状态：-';
     }
 
     function fillSelect(selectId, options, selected = null) {
@@ -929,6 +952,8 @@
         status: 'active',
       }));
       state.options = data;
+      const spaces = await post('/v1/admin/embedding/spaces/list', {tenant_id: state.config.tenant_id}, {admin: true});
+      state.embeddingSpaces = spaces.items || [];
       refreshOptionControls();
     }
 
@@ -962,6 +987,14 @@
           value: m.memory_id,
           label: `${m.title}（${m.user_id}/${m.project_id}）`
         })))
+      );
+
+      fillSelect(
+        'embeddingSpaceSelect',
+        (state.embeddingSpaces || []).map((space) => ({
+          value: space.space_id,
+          label: `${space.space_id}${space.is_default_write ? '（默认写入）' : ''}`,
+        }))
       );
 
       renderProjectTable();
@@ -1225,7 +1258,8 @@
         const tr = document.createElement('tr');
         const checked = state.selectedMemoryIds.has(it.memory_id) ? 'checked' : '';
         const actionLabel = it.status === 'deprecated' ? '恢复' : '废弃';
-        tr.innerHTML = `<td><input type="checkbox" data-memory-check="${escHtml(it.memory_id)}" ${checked} /></td><td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td><td>${escHtml(it.user_id)}</td><td>${escHtml(it.project_id)}</td><td>${labelVisibility(it.visibility)}</td><td>${labelStatus(it.status)}</td><td>${Number(it.heat_score || 0).toFixed(1)}</td><td>${escHtml(it.update_frequency_per_30d)}</td><td>${escHtml(it.version)}</td><td><button type="button" class="ghost btn-xs" data-memory-edit="${escHtml(it.memory_id)}">编辑</button> <button type="button" class="warn btn-xs" data-memory-toggle="${escHtml(it.memory_id)}">${actionLabel}</button></td>`;
+        const embeddingStatus = [it.embedding_status || '-', it.embedding_content_hash_matches === false ? '内容已变更' : ''].filter(Boolean).join(' · ');
+        tr.innerHTML = `<td><input type="checkbox" data-memory-check="${escHtml(it.memory_id)}" ${checked} /></td><td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td><td>${escHtml(it.user_id)}</td><td>${escHtml(it.project_id)}</td><td>${labelVisibility(it.visibility)}</td><td>${labelStatus(it.status)}</td><td title="${escHtml(it.embedding_space_id || '-')}">${escHtml(embeddingStatus)}</td><td>${Number(it.heat_score || 0).toFixed(1)}</td><td>${escHtml(it.update_frequency_per_30d)}</td><td>${escHtml(it.version)}</td><td><button type="button" class="ghost btn-xs" data-memory-edit="${escHtml(it.memory_id)}">编辑</button> <button type="button" class="warn btn-xs" data-memory-toggle="${escHtml(it.memory_id)}">${actionLabel}</button></td>`;
         tr.querySelector('[data-memory-check]')?.addEventListener('change', (event) => toggleMemorySelection(it.memory_id, event.target.checked));
         tr.querySelector('[data-memory-edit]')?.addEventListener('click', () => selectMemory(it));
         tr.querySelector('[data-memory-toggle]')?.addEventListener('click', async (evt) => {
@@ -1247,7 +1281,7 @@
         });
         tbody.appendChild(tr);
       });
-      if (!tbody.children.length) renderEmptyRow(tbody, 10, '暂无经验');
+      if (!tbody.children.length) renderEmptyRow(tbody, 11, '暂无经验');
       updateMemoryBulkBar();
 
       const info = document.getElementById('memoryTableInfo');
@@ -1279,7 +1313,34 @@
       document.getElementById('editVisibility').value = item.visibility || '';
       document.getElementById('editSolutions').value = item.solutions || '';
       document.getElementById('editTroubleShooting').value = item.trouble_shooting || '';
+      document.getElementById('editEmbeddingStatus').textContent = `当前向量状态：${item.embedding_status || '-'}${item.embedding_content_hash_matches === false ? '（内容已变更）' : ''}`;
       setStatus(`已选中经验：${item.title}`);
+    }
+
+    async function previewEmbeddingRebuild(memoryIds = []) {
+      const data = await post('/v1/admin/embedding/rebuild/preview', {
+        tenant_id: state.config.tenant_id,
+        memory_ids: memoryIds,
+        force: document.getElementById('embeddingForceRebuild')?.checked === true,
+        space_id: document.getElementById('embeddingSpaceSelect')?.value || null,
+        limit: 500,
+      }, {admin: true});
+      setStatus(`预览完成：将重建 ${data.rebuild_count} 条，跳过 ${data.skipped_count} 条`);
+      showToast(`向量预览：重建 ${data.rebuild_count} / 跳过 ${data.skipped_count}`);
+      return data;
+    }
+
+    async function rebuildEmbeddings(memoryIds = []) {
+      const data = await post('/v1/admin/embedding/rebuild', {
+        tenant_id: state.config.tenant_id,
+        memory_ids: memoryIds,
+        force: document.getElementById('embeddingForceRebuild')?.checked === true,
+        space_id: document.getElementById('embeddingSpaceSelect')?.value || null,
+        limit: 500,
+      }, {admin: true});
+      setStatus(`向量重建完成：成功 ${data.rebuilt_count}，跳过 ${data.skipped_count}，失败 ${data.failed_count}`);
+      await loadMemories();
+      return data;
     }
 
     async function updateMemory() {

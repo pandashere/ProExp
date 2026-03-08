@@ -1,0 +1,437 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+ADMIN_HEADERS = {"X-Admin-Key": "admin-change-me"}
+
+
+def _draft_payload(user_id: str, project_id: str, session_id: str) -> dict:
+    return {
+        "session_context": {
+            "tenant_id": "default",
+            "user_id": user_id,
+            "project_id": project_id,
+            "session_id": session_id,
+            "conversation_window": [
+                {"role": "user", "content": "pip install fails with module not found"},
+                {"role": "assistant", "content": "share the traceback"},
+            ],
+            "tool_trace": [
+                {
+                    "command": "pip install -r requirements.txt",
+                    "error": "ModuleNotFoundError: No module named 'x'",
+                    "exit_code": 1,
+                    "changed_files": ["requirements.txt"],
+                }
+            ],
+        }
+    }
+
+
+def test_full_memory_flow() -> None:
+    user_id = "test-user-1"
+    project_id = "test-project-1"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "s1"))
+        assert draft_resp.status_code == 200
+        draft_data = draft_resp.json()
+        draft_id = draft_data["draft_id"]
+
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_id,
+                "user_rating": 4,
+            },
+        )
+        assert commit_resp.status_code == 200
+        commit_data = commit_resp.json()
+        assert commit_data["committed"] is True
+        memory_id = commit_data["memory_id"]
+        assert memory_id
+
+        retrieve_resp = client.post(
+            "/v1/memory/retrieve",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "query": "module not found while pip install",
+                "top_k": 3,
+            },
+        )
+        assert retrieve_resp.status_code == 200
+        items = retrieve_resp.json()["items"]
+        assert items
+        assert any(item["memory_id"] == memory_id for item in items)
+
+        feedback_resp = client.post(
+            "/v1/memory/feedback",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "memory_id": memory_id,
+                "useful": True,
+                "score": 5,
+            },
+        )
+        assert feedback_resp.status_code == 200
+        feedback_data = feedback_resp.json()
+        assert feedback_data["status"] in {"active", "deprecated"}
+
+
+def test_low_rating_skip_commit() -> None:
+    user_id = "test-user-2"
+    project_id = "test-project-2"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "s2"))
+        assert draft_resp.status_code == 200
+        draft_id = draft_resp.json()["draft_id"]
+
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_id,
+                "user_rating": 1,
+            },
+        )
+        assert commit_resp.status_code == 200
+        body = commit_resp.json()
+        assert body["committed"] is False
+        assert body["action"] == "skipped"
+
+
+def test_finalize_endpoint_auto_commit() -> None:
+    user_id = "test-user-3"
+    project_id = "test-project-3"
+
+    payload = _draft_payload(user_id, project_id, "s3")
+    payload["auto_commit"] = True
+    payload["user_rating"] = 4
+
+    with TestClient(app) as client:
+        finalize_resp = client.post("/v1/memory/session/finalize", json=payload)
+        assert finalize_resp.status_code == 200
+        data = finalize_resp.json()
+        assert "draft" in data
+        assert data["commit"] is not None
+        assert data["commit"]["committed"] is True
+
+
+def test_admin_endpoint_requires_admin_key() -> None:
+    with TestClient(app) as client:
+        no_key_resp = client.post("/v1/admin/stats", json={"tenant_id": "default"})
+        assert no_key_resp.status_code == 401
+
+        ok_resp = client.post("/v1/admin/stats", json={"tenant_id": "default"}, headers=ADMIN_HEADERS)
+        assert ok_resp.status_code == 200
+
+
+def test_user_bootstrap_endpoint() -> None:
+    with TestClient(app) as client:
+        resp = client.post(
+            "/v1/user/bootstrap",
+            json={
+                "tenant_id": "default",
+                "user_id": "bootstrap-user",
+                "preferred_project_id": "demo-project",
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["verified"] is True
+        assert body["user_id"] == "bootstrap-user"
+        assert body["selected_project_id"] == "demo-project"
+        assert "project_ids" in body
+        assert "user_options" in body
+
+
+def test_admin_bootstrap_requires_admin_key() -> None:
+    with TestClient(app) as client:
+        no_key_resp = client.post("/v1/admin/bootstrap", json={"tenant_id": "default"})
+        assert no_key_resp.status_code == 401
+
+        ok_resp = client.post("/v1/admin/bootstrap", json={"tenant_id": "default"}, headers=ADMIN_HEADERS)
+        assert ok_resp.status_code == 200
+        body = ok_resp.json()
+        assert "project_ids" in body
+        assert "user_ids" in body
+        assert "memories" in body
+
+
+def test_missing_resources_and_invalid_share_mode_are_mapped() -> None:
+    with TestClient(app) as client:
+        missing_draft = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": "nobody",
+                "project_id": "demo-project",
+                "draft_id": "missing-draft",
+                "user_rating": 4,
+            },
+        )
+        assert missing_draft.status_code == 404
+        assert missing_draft.json()["detail"] == "draft not found"
+
+        missing_memory = client.post(
+            "/v1/memory/feedback",
+            json={
+                "tenant_id": "default",
+                "user_id": "nobody",
+                "project_id": "demo-project",
+                "memory_id": "missing-memory",
+                "useful": True,
+                "score": 5,
+            },
+        )
+        assert missing_memory.status_code == 404
+        assert missing_memory.json()["detail"] == "memory not found"
+
+        invalid_share = client.post(
+            "/v1/memory/share",
+            json={
+                "tenant_id": "default",
+                "memory_id": "missing-memory",
+                "from_user_id": "user-a",
+                "to_user_id": "user-b",
+                "mode": "copy",
+            },
+        )
+        assert invalid_share.status_code == 404
+        assert invalid_share.json()["detail"] == "source memory not found"
+
+
+def test_share_revoke_and_dismiss_endpoints() -> None:
+    owner = "share-owner-api"
+    member = "share-member-api"
+    project = "share-project-api"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(owner, project, "share-api-s1"))
+        draft_id = draft_resp.json()["draft_id"]
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={"tenant_id": "default", "user_id": owner, "project_id": project, "draft_id": draft_id, "user_rating": 4},
+        )
+        memory_id = commit_resp.json()["memory_id"]
+
+        share_resp = client.post(
+            "/v1/memory/share",
+            json={"tenant_id": "default", "memory_id": memory_id, "from_user_id": owner, "to_user_id": member, "mode": "readonly"},
+        )
+        share_id = share_resp.json()["share_id"]
+
+        dismiss_resp = client.post(
+            "/v1/memory/share/dismiss",
+            json={"tenant_id": "default", "share_id": share_id, "user_id": member, "project_id": project},
+        )
+        assert dismiss_resp.status_code == 200
+        assert dismiss_resp.json()["dismissed"] is True
+
+        share_resp_2 = client.post(
+            "/v1/memory/share",
+            json={"tenant_id": "default", "memory_id": memory_id, "from_user_id": owner, "to_user_id": member, "mode": "readonly"},
+        )
+        share_id_2 = share_resp_2.json()["share_id"]
+
+        revoke_resp = client.post(
+            "/v1/memory/share/revoke",
+            json={"tenant_id": "default", "share_id": share_id_2, "requester_user_id": owner},
+        )
+        assert revoke_resp.status_code == 200
+        assert revoke_resp.json()["revoked"] is True
+
+
+def test_user_update_endpoint() -> None:
+    user_id = "user-update-api"
+    project_id = "user-update-project"
+
+    with TestClient(app) as client:
+        draft_resp = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "update-s1"))
+        draft_id = draft_resp.json()["draft_id"]
+        commit_resp = client.post(
+            "/v1/memory/commit",
+            json={"tenant_id": "default", "user_id": user_id, "project_id": project_id, "draft_id": draft_id, "user_rating": 4},
+        )
+        memory_id = commit_resp.json()["memory_id"]
+
+        update_resp = client.post(
+            "/v1/memory/user/update",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "memory_id": memory_id,
+                "title": "更新后的标题",
+                "solutions": "解决方案内容",
+                "trouble_shooting": "排查过程",
+                "visibility": "group",
+            },
+        )
+        assert update_resp.status_code == 200
+        assert update_resp.json()["visibility"] == "group"
+
+        list_resp = client.post(
+            "/v1/memory/list/user",
+            json={"tenant_id": "default", "user_id": user_id, "project_id": project_id, "include_deprecated": True},
+        )
+        items = list_resp.json()["items"]
+        updated = next(item for item in items if item["memory_id"] == memory_id)
+        assert updated["title"] == "更新后的标题"
+        assert updated["solutions"] == "解决方案内容"
+
+
+def test_register_login_session_logout_flow() -> None:
+    with TestClient(app) as client:
+        register = client.post(
+            "/v1/auth/register",
+            json={"tenant_id": "default", "user_id": "auth-user", "password": "secret-123"},
+        )
+        assert register.status_code == 200
+        register_body = register.json()
+        assert register_body["registered"] is True
+        token = register_body["session_token"]
+        assert token
+
+        session = client.post("/v1/auth/session", json={"tenant_id": "default", "session_token": token})
+        assert session.status_code == 200
+        assert session.json()["authenticated"] is True
+        assert session.json()["user_id"] == "auth-user"
+
+        logout = client.post("/v1/auth/logout", json={"tenant_id": "default", "session_token": token})
+        assert logout.status_code == 200
+        assert logout.json()["logged_out"] is True
+
+        session_after = client.post("/v1/auth/session", json={"tenant_id": "default", "session_token": token})
+        assert session_after.status_code == 200
+        assert session_after.json()["authenticated"] is False
+
+        login = client.post(
+            "/v1/auth/login",
+            json={"tenant_id": "default", "user_id": "auth-user", "password": "secret-123"},
+        )
+        assert login.status_code == 200
+        assert login.json()["authenticated"] is True
+
+
+def test_duplicate_title_overwrite_delete_and_restore() -> None:
+    user_id = "title-merge-user"
+    project_id = "title-merge-project"
+
+    card_v1 = {
+        "title": "重复标题经验",
+        "solutions": "first version solution",
+        "trouble_shooting": "first version notes",
+        "applicability": ["p"],
+        "anti_patterns": ["none"],
+        "confidence": 0.6,
+    }
+    card_v2 = {
+        "title": "重复标题经验",
+        "solutions": "second version solution",
+        "trouble_shooting": "second version notes",
+        "applicability": ["p"],
+        "anti_patterns": ["none"],
+        "confidence": 0.7,
+    }
+
+    with TestClient(app) as client:
+        draft_1 = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "same-title-s1"))
+        assert draft_1.status_code == 200
+        draft_1_id = draft_1.json()["draft_id"]
+
+        commit_1 = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_1_id,
+                "user_rating": 5,
+                "edited_content": card_v1,
+            },
+        )
+        assert commit_1.status_code == 200
+        memory_id = commit_1.json()["memory_id"]
+        assert memory_id
+
+        draft_2 = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "same-title-s2"))
+        assert draft_2.status_code == 200
+        draft_2_id = draft_2.json()["draft_id"]
+
+        commit_2 = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_2_id,
+                "user_rating": 5,
+                "edited_content": card_v2,
+            },
+        )
+        assert commit_2.status_code == 200
+        commit_2_data = commit_2.json()
+        assert commit_2_data["memory_id"] == memory_id
+        assert commit_2_data["action"] in {"overwritten_title", "updated"}
+
+        delete_resp = client.post(
+            "/v1/memory/user/delete",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "memory_id": memory_id,
+            },
+        )
+        assert delete_resp.status_code == 200
+        assert delete_resp.json()["deleted"] is True
+
+        retrieve_deleted = client.post(
+            "/v1/memory/retrieve",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "query": "second version solution",
+                "top_k": 10,
+            },
+        )
+        assert retrieve_deleted.status_code == 200
+        assert all(item["memory_id"] != memory_id for item in retrieve_deleted.json()["items"])
+
+        restore_resp = client.post(
+            "/v1/memory/user/restore",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "memory_id": memory_id,
+            },
+        )
+        assert restore_resp.status_code == 200
+        assert restore_resp.json()["restored"] is True
+
+        retrieve_restored = client.post(
+            "/v1/memory/retrieve",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "query": "first version solution",
+                "top_k": 10,
+            },
+        )
+        assert retrieve_restored.status_code == 200
+        assert any(item["memory_id"] == memory_id for item in retrieve_restored.json()["items"])

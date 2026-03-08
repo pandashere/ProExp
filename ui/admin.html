@@ -1,0 +1,1331 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理后台</title>
+  <style>
+    :root {
+      --bg: #f3f7fb;
+      --panel: #ffffff;
+      --ink: #132030;
+      --muted: #5d7188;
+      --line: #d9e4ef;
+      --primary: #1a8f79;
+      --primary-soft: #e8f6f3;
+      --warn: #be5f3a;
+      --shadow: 0 12px 30px rgba(21, 39, 59, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      background:
+        radial-gradient(1000px 460px at 0% -10%, rgba(17, 138, 118, 0.16), transparent 55%),
+        radial-gradient(900px 450px at 110% -5%, rgba(53, 122, 196, 0.14), transparent 55%),
+        radial-gradient(820px 430px at 52% 112%, rgba(222, 137, 84, 0.11), transparent 60%),
+        var(--bg);
+    }
+
+    .entry-wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .entry-card {
+      width: min(740px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .entry-card h1 { margin: 0; font-size: 28px; }
+    .entry-card p { margin: 8px 0 16px; color: var(--muted); }
+
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .col { display: grid; gap: 8px; }
+    label { font-size: 13px; color: var(--muted); }
+
+    input, select, textarea, button {
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      font: inherit;
+    }
+    input, select, textarea {
+      background: #fff;
+      color: var(--ink);
+      padding: 9px 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    textarea { width: 100%; min-height: 90px; resize: vertical; }
+
+    button {
+      border: none;
+      background: linear-gradient(135deg, var(--primary), #1ba68f);
+      color: #fff;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    button.secondary { background: #6a7f95; }
+    button.ghost {
+      background: #edf3f9;
+      color: #35506b;
+      border: 1px solid #d2dfec;
+    }
+    button.warn { background: linear-gradient(135deg, #b65936, #d67651); }
+    button:not(:disabled) {
+      transition: transform 0.15s cubic-bezier(0.4,0,0.2,1), box-shadow 0.15s cubic-bezier(0.4,0,0.2,1);
+    }
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    button.warn:not(:disabled):hover {
+      box-shadow: 0 4px 12px rgba(182,89,54,0.3);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26, 143, 121, 0.15);
+    }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    button.loading { pointer-events: none; opacity: 0.75; }
+    button.loading::after {
+      content: '';
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .ghost.loading::after { border-color: rgba(53, 80, 107, 0.25); border-top-color: #35506b; }
+    .btn-xs { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-icon { min-width: 40px; padding-inline: 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    details {
+      margin-top: 10px;
+      border: 1px dashed #c9d7e5;
+      border-radius: 12px;
+      padding: 10px;
+      background: #f9fcff;
+    }
+    .details-body { display: grid; gap: 10px; }
+    details[open] .details-body { animation: slideDown 0.2s ease; }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .entry-status { margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: #102339;
+      color: #c7d8ea;
+      padding: 16px 12px;
+      border-right: 1px solid #27455f;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand {
+      margin: 4px 6px 14px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #295171;
+      background: #173553;
+      color: #eff7ff;
+      font-weight: 700;
+    }
+    .nav-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #b9cfe1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-weight: 500;
+    }
+    .nav-btn.active {
+      background: #1c3e60;
+      border-color: #305779;
+      color: #fff;
+    }
+
+    .main {
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+    .topbar {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar h2 { margin: 0; font-size: 20px; }
+    .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      min-width: 0;
+    }
+    .panel h3 { margin: 0 0 10px; font-size: 18px; }
+    .panel h4 { margin: 12px 0 8px; font-size: 15px; }
+    .panel .desc { margin: -2px 0 10px; color: var(--muted); font-size: 12px; }
+    .hidden { display: none; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .section-head h3, .section-head h4 { margin: 0; }
+    .section-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .refresh-stamp { color: var(--muted); font-size: 12px; }
+
+    .kpi {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .kpi-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f9fcff;
+      padding: 10px;
+    }
+    .kpi-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .kpi-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: rgba(var(--kpi-rgb), 0.15);
+      border: 1px solid rgba(var(--kpi-rgb), 0.28);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .kpi-body { display: flex; flex-direction: column; min-width: 0; }
+    .kpi-body span { color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+    .kpi-body b { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+    .kpi-item span { color: var(--muted); font-size: 12px; }
+    .kpi-item b { display: block; margin-top: 5px; font-size: 22px; }
+
+    .table-wrap {
+      max-height: 480px;
+      overflow-y: auto;
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      scrollbar-width: thin;
+      scrollbar-color: var(--line) transparent;
+    }
+    .table-wrap table {
+      border-radius: 0;
+      border: none;
+    }
+    .table-wrap thead th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-strong);
+      z-index: 2;
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .table-info {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 2px;
+      margin-bottom: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border-bottom: 1px solid #e5edf5;
+      padding: 10px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: #4c6a87; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+    tbody tr:nth-child(even) {
+      background: rgba(149, 171, 194, 0.04);
+    }
+    body[data-theme='dark'] tbody tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .empty-state-row td {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .empty-state-row td::before {
+      content: '—';
+      display: block;
+      font-size: 24px;
+      margin-bottom: 8px;
+      opacity: 0.4;
+    }
+    td.truncate {
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    td.truncate[title]:hover { cursor: help; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .toast-stack {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 60;
+      display: grid;
+      gap: 8px;
+      width: min(380px, calc(100vw - 24px));
+    }
+    .toast {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      color: #fff;
+      box-shadow: var(--shadow);
+    }
+    .toast.info { background: linear-gradient(135deg, #3f8cd4, #6bb1ea); }
+    .toast.success { background: linear-gradient(135deg, var(--primary), #1ba68f); }
+    .toast.error { background: linear-gradient(135deg, #b65936, #d67651); }
+    .toast-close {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      padding: 0 0 0 8px;
+      font-size: 16px;
+      opacity: 0.7;
+      box-shadow: none;
+      min-width: unset;
+      line-height: 1;
+    }
+    .toast-close:hover { opacity: 1; transform: none; }
+
+    .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .status {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #f8fbff;
+      padding: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1180px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .split-2 { grid-template-columns: 1fr; }
+      .kpi { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div id="entryView" class="entry-wrap">
+    <section class="entry-card">
+      <h1>进入管理后台</h1>
+      <p>先验证管理员密钥，验证通过后进入主页面。</p>
+      <div class="row">
+        <div class="col" style="flex:1; min-width:260px">
+          <label>Admin Key</label>
+          <input id="entryAdminKey" placeholder="请输入 Admin Key" />
+        </div>
+      </div>
+
+      <details>
+        <summary>高级设置（通常不需要改）</summary>
+        <div class="details-body">
+          <div class="row" style="margin-top:10px;">
+            <input id="entryApiBase" placeholder="API 地址（默认同域）" style="flex:1; min-width:260px" />
+            <input id="entryApiKey" placeholder="X-API-Key（可选）" style="flex:1; min-width:220px" />
+            <input id="entryTenant" value="default" placeholder="tenant" style="min-width:140px" />
+          </div>
+        </div>
+      </details>
+
+      <div class="row" style="margin-top:12px;">
+        <button id="verifyAdminBtn">验证并进入</button>
+      </div>
+      <div id="entryStatus" class="entry-status">等待验证。</div>
+    </section>
+  </div>
+
+  <div id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">管理后台</div>
+      <button class="nav-btn active" data-tab="overview">总览</button>
+      <button class="nav-btn" data-tab="users">用户管理</button>
+      <button class="nav-btn" data-tab="projects">项目总览</button>
+      <button class="nav-btn" data-tab="shares">分享管理</button>
+      <button class="nav-btn" data-tab="memories">经验管理</button>
+      <button class="nav-btn" data-action="logout">退出</button>
+    </aside>
+
+    <main class="main">
+      <section class="topbar">
+        <div>
+          <h2>管理后台</h2>
+          <p>以操作页面为中心，不需要手填 API 参数。</p>
+        </div>
+        <div class="row">
+          <select id="topProjectFilter"></select>
+          <select id="topUserFilter"></select>
+          <button class="ghost btn-icon" id="reloadBootstrapBtn" title="重新加载基础数据">↻</button>
+        </div>
+      </section>
+      <section id="tab-overview" class="panel tab-panel">
+        <div class="section-head">
+          <div>
+            <h3>统计总览</h3>
+            <p class="desc">按顶部筛选查看整体运行情况。</p>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampStats">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadStatsBtn" title="刷新统计">↻</button>
+          </div>
+        </div>
+        <div class="kpi" style="margin-top:10px;">
+          <div class="kpi-item" style="--kpi-rgb:78,201,176">
+            <div class="kpi-icon">📚</div>
+            <div class="kpi-body"><span>总经验</span><b id="kpiTotalMem">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:91,166,232">
+            <div class="kpi-icon">✅</div>
+            <div class="kpi-body"><span>活跃经验</span><b id="kpiActiveMem">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:160,100,230">
+            <div class="kpi-icon">📁</div>
+            <div class="kpi-body"><span>项目数</span><b id="kpiProjectCount">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:209,120,50">
+            <div class="kpi-icon">📤</div>
+            <div class="kpi-body"><span>分享总数</span><b id="kpiShare">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:60,180,120">
+            <div class="kpi-icon">🤝</div>
+            <div class="kpi-body"><span>已接受分享</span><b id="kpiShareAccepted">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:220,180,60">
+            <div class="kpi-icon">📝</div>
+            <div class="kpi-body"><span>草稿数</span><b id="kpiDraft">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:220,100,100">
+            <div class="kpi-icon">⭐</div>
+            <div class="kpi-body"><span>平均评分</span><b id="kpiRating">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:100,180,220">
+            <div class="kpi-icon">🎯</div>
+            <div class="kpi-body"><span>平均可信度</span><b id="kpiConf">0</b></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-projects" class="panel tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>项目总览</h3>
+            <p class="desc">项目范围已统一为 `project_id`。这里展示当前系统中的项目列表。</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="projectTable">
+            <thead><tr><th>项目</th><th>说明</th><th>状态</th><th>ID</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-users" class="panel tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>用户管理</h3>
+            <p class="desc">基于当前 bootstrap 和内存/分享数据生成用户概览。</p>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampUsers">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadUsersBtn" title="刷新用户列表">↻</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="userSearchFilter" placeholder="搜索用户 ID..." style="flex:1; min-width:240px" />
+        </div>
+        <div class="table-wrap">
+          <table id="userTable">
+            <thead><tr><th>用户 ID</th><th>经验数</th><th>分享(发/收)</th><th>最后活跃</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-shares" class="panel tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>分享管理</h3>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampShares">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadSharesBtn" title="刷新分享记录">↻</button>
+          </div>
+        </div>
+        <h4>创建只读分享</h4>
+        <div class="row">
+          <select id="shareMemory"></select>
+          <select id="shareTargetType">
+            <option value="user">分享给用户</option>
+            <option value="group">分享给项目范围</option>
+          </select>
+          <select id="shareToUser"></select>
+          <select id="shareToProject" class="hidden"></select>
+          <button id="createShareBtn">创建分享</button>
+        </div>
+
+        <h4 style="margin-top:14px;">分享记录</h4>
+        <div class="row">
+          <select id="shareStatusFilter">
+            <option value="">全部状态</option>
+            <option value="active">待接受</option>
+            <option value="accepted">已接受</option>
+            <option value="dismissed">已忽略</option>
+            <option value="revoked">已撤回</option>
+          </select>
+        </div>
+        <div class="table-wrap" style="margin-top:8px;">
+          <table id="shareTable">
+            <thead><tr><th>标题</th><th>分享人</th><th>目标</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-memories" class="panel tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>经验管理</h3>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampMemories">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadMemoriesBtn" title="刷新经验列表">↻</button>
+          </div>
+        </div>
+        <div class="row">
+          <select id="memFilterProject"></select>
+          <select id="memFilterUser"></select>
+          <select id="memFilterStatus"><option value="">状态：全部</option><option value="active">活跃</option><option value="deprecated">已废弃</option></select>
+          <select id="memFilterVis"><option value="">可见范围：全部</option><option value="private">🔒 私有</option><option value="group">👥 项目</option></select>
+        </div>
+
+        <div id="memoryBulkBar" class="row hidden" style="margin-top:8px; align-items:center;">
+          <span class="refresh-stamp" id="memoryBulkCount">已选 0 条</span>
+          <button class="warn btn-xs" id="bulkDeprecateBtn">批量废弃</button>
+          <button class="ghost btn-xs" id="bulkExportBtn">批量导出</button>
+          <button class="ghost btn-xs" id="bulkClearBtn">取消</button>
+        </div>
+
+        <div class="table-wrap" style="margin-top:8px;">
+          <table id="memoryTable">
+            <thead><tr><th><input type="checkbox" id="memorySelectAll" /></th><th>标题</th><th>用户</th><th>项目</th><th>范围</th><th>状态</th><th>热度</th><th>更新频次</th><th>版本</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="table-info" id="memoryTableInfo" style="margin-top:4px;"></div>
+        <div class="pagination" id="memoryTablePagination" style="margin-top:6px;"></div>
+
+        <h4 style="margin-top:12px;">编辑选中经验</h4>
+        <div class="row">
+          <input id="editMemoryId" placeholder="memory_id" readonly style="min-width:280px" />
+          <input id="editTitle" placeholder="标题" style="flex:1; min-width:220px" />
+          <select id="editStatus"><option value="">状态不修改</option><option value="active">active</option><option value="deprecated">deprecated</option></select>
+          <select id="editVisibility"><option value="">可见范围不修改</option><option value="private">private</option><option value="group">group</option></select>
+        </div>
+        <div class="split-2" style="margin-top:8px;">
+          <textarea id="editSolutions" placeholder="解决方案（可选）"></textarea>
+          <textarea id="editTroubleShooting" placeholder="排查过程（可选）"></textarea>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="ghost" id="cancelEditMemoryBtn">取消</button>
+          <button id="updateMemoryBtn">保存修改</button>
+        </div>
+      </section>
+
+      <div id="status" class="status">ready</div>
+    </main>
+  </div>
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script>
+    const ADMIN_PAGE_SIZE = 50;
+
+    const state = {
+      config: {
+        base: window.location.origin,
+        apiKey: '',
+        adminKey: '',
+        tenant_id: 'default'
+      },
+      options: {
+        project_ids: [],
+        projects: [],
+        user_ids: [],
+        memories: []
+      },
+      pending: 0,
+      lastClickedButton: null,
+      refreshMarks: {},
+      memoryRows: [],
+      adminMemoryPage: 0,
+      adminMemoryFiltered: [],
+      selectedMemoryIds: new Set()
+    };
+
+    function showToast(msg, type = 'info') {
+      let stack = document.getElementById('toastStack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'toastStack';
+        stack.className = 'toast-stack';
+        document.body.appendChild(stack);
+      }
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${escHtml(msg)}</span><button class="toast-close" type="button" onclick="this.closest('.toast').remove()">✕</button>`;
+      stack.appendChild(toast);
+      setTimeout(() => toast.remove?.(), 5000);
+    }
+
+    function setRefreshMark(key) {
+      state.refreshMarks[key] = new Date().toLocaleTimeString();
+      const el = document.getElementById(`stamp${key}`);
+      if (el) el.textContent = `最后刷新：${state.refreshMarks[key]}`;
+    }
+
+    function setStatus(msg, isError = false, {toast = true} = {}) {
+      const appStatus = document.getElementById('status');
+      if (appStatus) {
+        appStatus.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        appStatus.style.color = isError ? '#b7461b' : '#5d7188';
+      }
+      const entryStatus = document.getElementById('entryStatus');
+      if (entryStatus && !document.getElementById('entryView').classList.contains('hidden')) {
+        entryStatus.textContent = msg;
+        entryStatus.style.color = isError ? '#b7461b' : '#5d7188';
+      }
+      if (toast && !msg.startsWith('正在')) showToast(msg, isError ? 'error' : 'success');
+    }
+
+    function setBusy(busy) {
+      state.pending = busy ? state.pending + 1 : Math.max(0, state.pending - 1);
+      const active = state.pending > 0;
+      document.querySelectorAll('button').forEach((btn) => {
+        btn.disabled = active;
+        if (!active) btn.classList.remove('loading');
+      });
+      if (active && state.lastClickedButton) state.lastClickedButton.classList.add('loading');
+    }
+
+    async function post(path, body, {admin = false} = {}) {
+      const headers = {'Content-Type': 'application/json'};
+      if (state.config.apiKey) headers['X-API-Key'] = state.config.apiKey;
+      if (admin) headers['X-Admin-Key'] = state.config.adminKey;
+      setBusy(true);
+      setStatus('正在加载…', false, {toast: false});
+      try {
+        const resp = await fetch(state.config.base + path, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body)
+        });
+        if (!resp.ok) throw new Error(`${resp.status} ${await resp.text()}`);
+        return await resp.json();
+      } catch (e) {
+        if (e instanceof TypeError) {
+          throw new Error(`网络不可达，请检查 API 地址：${state.config.base}`);
+        }
+        throw e;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function normalizeBase(raw) {
+      const value = (raw || '').trim();
+      if (!value) return window.location.origin;
+      if (/^https?:\/\//i.test(value)) return value.replace(/\/+$/, '');
+      if (value.startsWith('/')) return window.location.origin.replace(/\/+$/, '') + value;
+      return `http://${value}`.replace(/\/+$/, '');
+    }
+
+    function escHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function debounce(fn, delay = 300) {
+      let timer = null;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+      };
+    }
+
+    function labelVisibility(v) {
+      return v === 'private' ? '🔒 私有' : v === 'group' ? '👥 项目' : (v || '-');
+    }
+
+    function labelStatus(s) {
+      return s === 'active' ? '活跃' : s === 'deprecated' ? '已废弃' : (s || '-');
+    }
+
+    function renderEmptyRow(tbody, columns, text = '暂无数据') {
+      const tr = document.createElement('tr');
+      tr.className = 'empty-state-row';
+      tr.innerHTML = `<td colspan="${columns}">${escHtml(text)}</td>`;
+      tbody.appendChild(tr);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tab}`);
+      });
+      document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+    }
+
+    function bindStaticUi() {
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (button) state.lastClickedButton = button;
+      });
+      document.getElementById('verifyAdminBtn')?.addEventListener('click', verifyAdmin);
+      document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.querySelector('[data-action="logout"]')?.addEventListener('click', logout);
+      document.getElementById('topProjectFilter')?.addEventListener('change', loadStats);
+      document.getElementById('topUserFilter')?.addEventListener('change', loadStats);
+      document.getElementById('reloadBootstrapBtn')?.addEventListener('click', reloadBootstrap);
+      document.getElementById('loadStatsBtn')?.addEventListener('click', loadStats);
+      document.getElementById('shareTargetType')?.addEventListener('change', toggleShareTarget);
+      document.getElementById('createShareBtn')?.addEventListener('click', createShare);
+      document.getElementById('loadSharesBtn')?.addEventListener('click', loadShares);
+      document.getElementById('loadMemoriesBtn')?.addEventListener('click', loadMemories);
+      ['memFilterProject', 'memFilterUser', 'memFilterStatus', 'memFilterVis'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', loadMemories);
+      });
+      document.getElementById('updateMemoryBtn')?.addEventListener('click', updateMemory);
+      document.getElementById('cancelEditMemoryBtn')?.addEventListener('click', clearMemoryEditor);
+      document.getElementById('memorySelectAll')?.addEventListener('change', toggleSelectAllMemories);
+      document.getElementById('bulkDeprecateBtn')?.addEventListener('click', bulkDeprecateMemories);
+      document.getElementById('bulkExportBtn')?.addEventListener('click', exportSelectedMemories);
+      document.getElementById('bulkClearBtn')?.addEventListener('click', clearMemorySelection);
+      document.getElementById('loadUsersBtn')?.addEventListener('click', loadUsers);
+      document.getElementById('userSearchFilter')?.addEventListener('input', debounce(loadUsers, 400));
+    }
+
+
+    function updateMemoryBulkBar() {
+      const bar = document.getElementById('memoryBulkBar');
+      const count = document.getElementById('memoryBulkCount');
+      const size = state.selectedMemoryIds.size;
+      if (bar) bar.classList.toggle('hidden', size === 0);
+      if (count) count.textContent = `已选 ${size} 条`;
+      const selectAll = document.getElementById('memorySelectAll');
+      if (selectAll) selectAll.checked = !!state.memoryRows.length && size === state.memoryRows.length;
+    }
+
+    function toggleMemorySelection(memoryId, checked) {
+      if (checked) state.selectedMemoryIds.add(memoryId);
+      else state.selectedMemoryIds.delete(memoryId);
+      updateMemoryBulkBar();
+    }
+
+    function toggleSelectAllMemories() {
+      const checked = document.getElementById('memorySelectAll')?.checked === true;
+      state.selectedMemoryIds.clear();
+      if (checked) state.memoryRows.forEach((item) => state.selectedMemoryIds.add(item.memory_id));
+      loadMemories();
+    }
+
+    function clearMemorySelection() {
+      state.selectedMemoryIds.clear();
+      updateMemoryBulkBar();
+      loadMemories();
+    }
+
+    async function bulkDeprecateMemories() {
+      if (!state.selectedMemoryIds.size) return;
+      const ids = Array.from(state.selectedMemoryIds);
+      if (!window.confirm(`确认废弃已选的 ${ids.length} 条经验？此操作可逐条恢复。`)) return;
+      const btn = document.getElementById('bulkDeprecateBtn');
+      btn?.classList.add('loading');
+      try {
+        for (const memoryId of ids) {
+          await post('/v1/admin/memory/update', {
+            tenant_id: state.config.tenant_id,
+            memory_id: memoryId,
+            status: 'deprecated',
+          }, {admin: true});
+        }
+        setStatus(`已批量废弃 ${ids.length} 条经验`);
+        state.selectedMemoryIds.clear();
+        await loadMemories();
+        await loadStats();
+      } catch (e) {
+        setStatus(`批量废弃失败：${e.message}`, true);
+      } finally {
+        btn?.classList.remove('loading');
+      }
+    }
+
+    function exportSelectedMemories() {
+      const selected = state.memoryRows.filter((item) => state.selectedMemoryIds.has(item.memory_id));
+      const blob = new Blob([JSON.stringify(selected, null, 2)], {type: 'application/json'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'admin-selected-memories.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearMemoryEditor() {
+      document.getElementById('editMemoryId').value = '';
+      document.getElementById('editTitle').value = '';
+      document.getElementById('editStatus').value = '';
+      document.getElementById('editVisibility').value = '';
+      document.getElementById('editSolutions').value = '';
+      document.getElementById('editTroubleShooting').value = '';
+    }
+
+    function fillSelect(selectId, options, selected = null) {
+      const el = document.getElementById(selectId);
+      if (!el) return;
+      el.innerHTML = '';
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        if (typeof opt === 'string') {
+          o.value = opt;
+          o.textContent = opt;
+        } else {
+          o.value = opt.value;
+          o.textContent = opt.label;
+        }
+        if (selected !== null && o.value === selected) o.selected = true;
+        el.appendChild(o);
+      });
+    }
+
+    function saveAdminSession() {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('memory-admin-session', JSON.stringify(state.config));
+    }
+
+    function loadAdminSession() {
+      try {
+        if (typeof localStorage === 'undefined') return {};
+        return JSON.parse(localStorage.getItem('memory-admin-session') || '{}');
+      } catch { return {}; }
+    }
+
+    function clearAdminSession() {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('memory-admin-session');
+    }
+
+    function logout() {
+      clearAdminSession();
+      window.location.reload();
+    }
+
+    async function verifyAdmin() {
+      const key = document.getElementById('entryAdminKey').value.trim();
+      if (!key) {
+        setStatus('请输入 Admin Key。', true);
+        return;
+      }
+      state.config.base = normalizeBase(document.getElementById('entryApiBase').value.trim());
+      state.config.apiKey = document.getElementById('entryApiKey').value.trim();
+      state.config.adminKey = key;
+      state.config.tenant_id = document.getElementById('entryTenant').value.trim() || 'default';
+
+      try {
+        setStatus('正在验证管理员权限...');
+        await loadBootstrap();
+        document.getElementById('entryView').classList.add('hidden');
+        document.getElementById('appView').classList.remove('hidden');
+        await loadStats();
+        await loadShares();
+        await loadMemories();
+        saveAdminSession();
+        setStatus('验证成功，已进入后台。');
+      } catch (e) {
+        setStatus(`验证失败：${e.message}`, true);
+      }
+    }
+
+    async function loadBootstrap() {
+      const data = await post('/v1/admin/bootstrap', {tenant_id: state.config.tenant_id}, {admin: true});
+      data.projects = (data.project_ids || []).map((projectId) => ({
+        project_id: projectId,
+        name: projectId,
+        description: '项目',
+        owner_user_id: '-',
+        member_count: 0,
+        status: 'active',
+      }));
+      state.options = data;
+      refreshOptionControls();
+    }
+
+    async function reloadBootstrap() {
+      try {
+        await loadBootstrap();
+        await loadStats();
+        await loadShares();
+        await loadMemories();
+        setStatus('下拉项已刷新。');
+      } catch (e) {
+        setStatus(`刷新失败：${e.message}`, true);
+      }
+    }
+
+    function refreshOptionControls() {
+      const users = [{value: '', label: '用户：全部'}].concat((state.options.user_ids || []).map((u) => ({value: u, label: u})));
+      const projects = [{value: '', label: '项目：全部'}].concat((state.options.project_ids || []).map((p) => ({value: p, label: p})));
+
+      fillSelect('topUserFilter', users);
+      fillSelect('topProjectFilter', projects);
+      fillSelect('memFilterUser', users);
+      fillSelect('memFilterProject', projects);
+
+      fillSelect('shareToUser', [{value: '', label: '选择用户'}].concat((state.options.user_ids || []).map((u) => ({value: u, label: u}))));
+      fillSelect('shareToProject', [{value: '', label: '选择项目'}].concat((state.options.project_ids || []).map((p) => ({value: p, label: p}))));
+
+      fillSelect(
+        'shareMemory',
+        [{value: '', label: '请选择经验'}].concat((state.options.memories || []).map((m) => ({
+          value: m.memory_id,
+          label: `${m.title}（${m.user_id}/${m.project_id}）`
+        })))
+      );
+
+      renderProjectTable();
+      toggleShareTarget();
+    }
+
+    async function loadStats() {
+      try {
+        const userId = document.getElementById('topUserFilter').value || null;
+        const projectId = document.getElementById('topProjectFilter').value || null;
+        const data = await post('/v1/admin/stats', {
+          tenant_id: state.config.tenant_id,
+          user_id: userId,
+          project_id: projectId
+        }, {admin: true});
+
+        document.getElementById('kpiTotalMem').textContent = data.total_memories;
+        document.getElementById('kpiActiveMem').textContent = data.active_memories;
+        document.getElementById('kpiProjectCount').textContent = data.total_projects;
+        document.getElementById('kpiShare').textContent = data.total_shares;
+        document.getElementById('kpiShareAccepted').textContent = data.accepted_shares;
+        document.getElementById('kpiDraft').textContent = data.total_drafts;
+        document.getElementById('kpiRating').textContent = data.avg_rating;
+        document.getElementById('kpiConf').textContent = data.avg_confidence;
+        setRefreshMark('Stats');
+      } catch (e) {
+        setStatus(`统计加载失败：${e.message}`, true);
+      }
+    }
+
+    function renderProjectTable() {
+      const tbody = document.querySelector('#projectTable tbody');
+      tbody.innerHTML = '';
+      (state.options.projects || []).forEach((g) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escHtml(g.name)}</td><td>${escHtml(g.description || '项目作用域')}</td><td>${escHtml(g.status)}</td><td class="mono">${escHtml(g.project_id)}</td><td><button class="ghost btn-xs del-proj-btn" type="button" style="color:#c00">删除</button></td>`;
+        tr.querySelector('.del-proj-btn')?.addEventListener('click', async () => {
+          if (!window.confirm(`确认删除项目 "${g.project_id}"？\n此操作不可恢复，将删除所有成员关系和配置，group 经验将变为私有。`)) return;
+          if (!window.confirm(`再次确认：永久删除项目 "${g.project_id}"？`)) return;
+          try {
+            const resp = await post('/v1/admin/project/delete', {tenant_id: state.config.tenant_id, project_id: g.project_id}, {admin: true});
+            setStatus(resp.deleted ? `项目 ${g.project_id} 已删除。` : `删除失败：${resp.reason || resp.status}`);
+            if (resp.deleted) loadBootstrap();
+          } catch (e) {
+            setStatus(`删除项目失败：${e.message}`, true);
+          }
+        });
+        tbody.appendChild(tr);
+      });
+      if (!tbody.children.length) renderEmptyRow(tbody, 5);
+    }
+
+
+    async function loadUsers() {
+      try {
+        const keyword = (document.getElementById('userSearchFilter')?.value || '').trim().toLowerCase();
+        const memoryRows = (await post('/v1/admin/memory/list', {
+          tenant_id: state.config.tenant_id,
+          limit: 1000,
+        }, {admin: true})).items || [];
+        const shareRows = (await post('/v1/admin/share/list', {
+          tenant_id: state.config.tenant_id,
+          limit: 500,
+        }, {admin: true})).items || [];
+        const tbody = document.querySelector('#userTable tbody');
+        tbody.innerHTML = '';
+
+        const userMap = new Map();
+        (state.options.user_ids || []).forEach((userId) => {
+          userMap.set(userId, {userId, memories: 0, sharesOut: 0, sharesIn: 0, lastActive: null});
+        });
+
+        memoryRows.forEach((item) => {
+          const row = userMap.get(item.user_id) || {userId: item.user_id, memories: 0, sharesOut: 0, sharesIn: 0, lastActive: null};
+          row.memories += 1;
+          row.lastActive = [row.lastActive, item.updated_at].filter(Boolean).sort().at(-1) || row.lastActive;
+          userMap.set(item.user_id, row);
+        });
+
+        shareRows.forEach((item) => {
+          const outRow = userMap.get(item.from_user_id) || {userId: item.from_user_id, memories: 0, sharesOut: 0, sharesIn: 0, lastActive: null};
+          outRow.sharesOut += 1;
+          outRow.lastActive = [outRow.lastActive, item.created_at].filter(Boolean).sort().at(-1) || outRow.lastActive;
+          userMap.set(item.from_user_id, outRow);
+          if (item.to_user_id) {
+            const inRow = userMap.get(item.to_user_id) || {userId: item.to_user_id, memories: 0, sharesOut: 0, sharesIn: 0, lastActive: null};
+            inRow.sharesIn += 1;
+            inRow.lastActive = [inRow.lastActive, item.created_at].filter(Boolean).sort().at(-1) || inRow.lastActive;
+            userMap.set(item.to_user_id, inRow);
+          }
+        });
+
+        Array.from(userMap.values())
+          .filter((item) => !keyword || item.userId.toLowerCase().includes(keyword))
+          .sort((a, b) => a.userId.localeCompare(b.userId))
+          .forEach((item) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${escHtml(item.userId)}</td><td>${item.memories}</td><td>${item.sharesOut} / ${item.sharesIn}</td><td>${item.lastActive ? escHtml(new Date(item.lastActive).toLocaleString()) : '-'}</td><td><button class="ghost btn-xs view-btn" type="button">查看经验</button> <button class="ghost btn-xs del-user-btn" type="button" style="color:#c00">删除</button> <button class="ghost btn-xs reset-pw-btn" type="button">重置密码</button></td>`;
+            tr.querySelector('.view-btn')?.addEventListener('click', () => {
+              switchTab('memories');
+              document.getElementById('memFilterUser').value = item.userId;
+              loadMemories();
+            });
+            tr.querySelector('.del-user-btn')?.addEventListener('click', async () => {
+              if (!window.confirm(`确认删除用户 "${item.userId}"？\n此操作不可恢复，将删除该用户的账号和所有登录会话。`)) return;
+              if (!window.confirm(`再次确认：永久删除用户 "${item.userId}"？`)) return;
+              try {
+                const resp = await post('/v1/admin/user/delete', {tenant_id: state.config.tenant_id, user_id: item.userId}, {admin: true});
+                setStatus(resp.deleted ? `用户 ${item.userId} 已删除。` : `删除失败：${resp.reason || resp.status}`);
+                if (resp.deleted) loadUsers();
+              } catch (e) {
+                setStatus(`删除用户失败：${e.message}`, true);
+              }
+            });
+            tr.querySelector('.reset-pw-btn')?.addEventListener('click', async () => {
+              const newPw = window.prompt(`为用户 "${item.userId}" 设置新密码（至少 6 位）：`);
+              if (!newPw || newPw.length < 6) { setStatus('新密码至少 6 位。', true); return; }
+              try {
+                const resp = await post('/v1/admin/user/change-password', {
+                  tenant_id: state.config.tenant_id,
+                  user_id: item.userId,
+                  new_password: newPw,
+                }, {admin: true});
+                setStatus(resp.reset ? `用户 ${item.userId} 密码已重置。` : `重置失败：${resp.reason || resp.status}`);
+              } catch (e) {
+                setStatus(`密码重置失败：${e.message}`, true);
+              }
+            });
+            tbody.appendChild(tr);
+          });
+
+        if (!tbody.children.length) renderEmptyRow(tbody, 5, '暂无用户数据');
+        setRefreshMark('Users');
+      } catch (e) {
+        setStatus(`用户列表加载失败：${e.message}`, true);
+      }
+    }
+
+    function toggleShareTarget() {
+      const type = document.getElementById('shareTargetType').value;
+      document.getElementById('shareToUser').classList.toggle('hidden', type !== 'user');
+      document.getElementById('shareToProject').classList.toggle('hidden', type !== 'group');
+    }
+
+    function selectedMemoryOwner(memoryId) {
+      const found = (state.options.memories || []).find((m) => m.memory_id === memoryId);
+      return found ? found.user_id : null;
+    }
+
+    async function createShare() {
+      const btn = document.getElementById('createShareBtn');
+      btn?.classList.add('loading');
+      try {
+        const memoryId = document.getElementById('shareMemory').value;
+        if (!memoryId) throw new Error('请先选择经验');
+        const fromUser = selectedMemoryOwner(memoryId);
+        if (!fromUser) throw new Error('无法识别该经验所属用户，请先刷新下拉项');
+
+        const targetType = document.getElementById('shareTargetType').value;
+        const payload = {
+          tenant_id: state.config.tenant_id,
+          memory_id: memoryId,
+          from_user_id: fromUser,
+          to_user_id: null,
+          to_project_id: null,
+          mode: 'readonly'
+        };
+
+        if (targetType === 'user') {
+          const toUser = document.getElementById('shareToUser').value;
+          if (!toUser) throw new Error('请选择目标用户');
+          payload.to_user_id = toUser;
+        } else {
+          const toGroup = document.getElementById('shareToProject').value;
+          if (!toGroup) throw new Error('请选择目标项目范围');
+          payload.to_project_id = toGroup;
+        }
+
+        await post('/v1/memory/share', payload, {admin: true});
+        setStatus('分享创建成功');
+        await loadShares();
+      } catch (e) {
+        setStatus(`创建分享失败：${e.message}`, true);
+      } finally {
+        btn?.classList.remove('loading');
+      }
+    }
+
+    async function loadShares() {
+      try {
+        const status = document.getElementById('shareStatusFilter').value || null;
+        const data = await post('/v1/admin/share/list', {
+          tenant_id: state.config.tenant_id,
+          status,
+          limit: 500
+        }, {admin: true});
+
+        const tbody = document.querySelector('#shareTable tbody');
+        tbody.innerHTML = '';
+        (data.items || []).forEach((it) => {
+          const target = it.to_user_id ? `用户: ${it.to_user_id}` : `项目范围: ${it.to_project_id || '-'}`;
+          const tr = document.createElement('tr');
+          const actionHtml = it.status === 'active' ? `<button type="button" class="warn btn-xs" data-admin-revoke="${escHtml(it.share_id)}">撤回</button>` : '-';
+          tr.innerHTML = `<td>${escHtml(it.title || it.memory_id)}</td><td>${escHtml(it.from_user_id)}</td><td>${escHtml(target)}</td><td>${escHtml(it.status === 'active' ? '待接受' : it.status === 'accepted' ? '已接受' : it.status === 'dismissed' ? '已忽略' : it.status)}</td><td>${escHtml(it.created_at ? new Date(it.created_at).toLocaleString() : '-')}</td><td>${actionHtml}</td>`;
+          const actionBtn = tr.querySelector('[data-admin-revoke]');
+          if (actionBtn && typeof actionBtn.addEventListener === 'function') {
+            actionBtn.addEventListener('click', async () => {
+              try {
+                await post('/v1/admin/share/revoke', {
+                  tenant_id: state.config.tenant_id,
+                  share_id: actionBtn.dataset.adminRevoke,
+                }, {admin: true});
+                setStatus('分享已撤回');
+                await loadShares();
+              } catch (e) {
+                setStatus(`撤回失败：${e.message}`, true);
+              }
+            });
+          }
+          tbody.appendChild(tr);
+        });
+        if (!tbody.children.length) renderEmptyRow(tbody, 6, '暂无分享记录');
+        setRefreshMark('Shares');
+      } catch (e) {
+        setStatus(`分享记录加载失败：${e.message}`, true);
+      }
+    }
+
+    async function loadMemories() {
+      try {
+        const data = await post('/v1/admin/memory/list', {
+          tenant_id: state.config.tenant_id,
+          project_id: document.getElementById('memFilterProject').value || null,
+          user_id: document.getElementById('memFilterUser').value || null,
+          status: document.getElementById('memFilterStatus').value || null,
+          visibility: document.getElementById('memFilterVis').value || null,
+          limit: 1000
+        }, {admin: true});
+
+        state.memoryRows = data.items || [];
+        state.adminMemoryPage = 0;
+        state.adminMemoryFiltered = state.memoryRows;
+        renderAdminMemoryPage();
+        setRefreshMark('Memories');
+      } catch (e) {
+        setStatus(`经验加载失败：${e.message}`, true);
+      }
+    }
+
+    function renderAdminMemoryPage() {
+      const items = state.adminMemoryFiltered || [];
+      const totalPages = Math.max(1, Math.ceil(items.length / ADMIN_PAGE_SIZE));
+      const cur = Math.max(0, Math.min(state.adminMemoryPage ?? 0, totalPages - 1));
+      state.adminMemoryPage = cur;
+      const start = cur * ADMIN_PAGE_SIZE;
+      const pageItems = items.slice(start, start + ADMIN_PAGE_SIZE);
+
+      const tbody = document.querySelector('#memoryTable tbody');
+      tbody.innerHTML = '';
+      pageItems.forEach((it) => {
+        const tr = document.createElement('tr');
+        const checked = state.selectedMemoryIds.has(it.memory_id) ? 'checked' : '';
+        const actionLabel = it.status === 'deprecated' ? '恢复' : '废弃';
+        tr.innerHTML = `<td><input type="checkbox" data-memory-check="${escHtml(it.memory_id)}" ${checked} /></td><td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td><td>${escHtml(it.user_id)}</td><td>${escHtml(it.project_id)}</td><td>${labelVisibility(it.visibility)}</td><td>${labelStatus(it.status)}</td><td>${Number(it.heat_score || 0).toFixed(1)}</td><td>${escHtml(it.update_frequency_per_30d)}</td><td>${escHtml(it.version)}</td><td><button type="button" class="ghost btn-xs" data-memory-edit="${escHtml(it.memory_id)}">编辑</button> <button type="button" class="warn btn-xs" data-memory-toggle="${escHtml(it.memory_id)}">${actionLabel}</button></td>`;
+        tr.querySelector('[data-memory-check]')?.addEventListener('change', (event) => toggleMemorySelection(it.memory_id, event.target.checked));
+        tr.querySelector('[data-memory-edit]')?.addEventListener('click', () => selectMemory(it));
+        tr.querySelector('[data-memory-toggle]')?.addEventListener('click', async (evt) => {
+          const toggleBtn = evt.currentTarget;
+          toggleBtn?.classList.add('loading');
+          try {
+            await post('/v1/admin/memory/update', {
+              tenant_id: state.config.tenant_id,
+              memory_id: it.memory_id,
+              status: it.status === 'deprecated' ? 'active' : 'deprecated',
+            }, {admin: true});
+            await loadMemories();
+            await loadStats();
+          } catch (e) {
+            setStatus(`操作失败：${e.message}`, true);
+          } finally {
+            toggleBtn?.classList.remove('loading');
+          }
+        });
+        tbody.appendChild(tr);
+      });
+      if (!tbody.children.length) renderEmptyRow(tbody, 10, '暂无经验');
+      updateMemoryBulkBar();
+
+      const info = document.getElementById('memoryTableInfo');
+      if (info) info.textContent = `共 ${items.length} 条`;
+
+      const pg = document.getElementById('memoryTablePagination');
+      if (pg) {
+        if (totalPages > 1) {
+          pg.innerHTML = `
+            <button ${cur === 0 ? 'disabled' : ''} onclick="setAdminMemoryPage(${cur - 1})">‹ 上一页</button>
+            <span>第 ${cur + 1} / ${totalPages} 页（共 ${items.length} 条）</span>
+            <button ${cur >= totalPages - 1 ? 'disabled' : ''} onclick="setAdminMemoryPage(${cur + 1})">下一页 ›</button>
+          `;
+        } else {
+          pg.innerHTML = '';
+        }
+      }
+    }
+
+    function setAdminMemoryPage(n) {
+      state.adminMemoryPage = n;
+      renderAdminMemoryPage();
+    }
+
+    function selectMemory(item) {
+      document.getElementById('editMemoryId').value = item.memory_id;
+      document.getElementById('editTitle').value = item.title;
+      document.getElementById('editStatus').value = item.status || '';
+      document.getElementById('editVisibility').value = item.visibility || '';
+      document.getElementById('editSolutions').value = item.solutions || '';
+      document.getElementById('editTroubleShooting').value = item.trouble_shooting || '';
+      setStatus(`已选中经验：${item.title}`);
+    }
+
+    async function updateMemory() {
+      const btn = document.getElementById('updateMemoryBtn');
+      btn?.classList.add('loading');
+      try {
+        const memoryId = document.getElementById('editMemoryId').value;
+        if (!memoryId) throw new Error('请先在上方列表选择一条经验');
+
+        const payload = {
+          tenant_id: state.config.tenant_id,
+          memory_id: memoryId,
+          title: document.getElementById('editTitle').value.trim() || null,
+          solutions: document.getElementById('editSolutions').value.trim() || null,
+          trouble_shooting: document.getElementById('editTroubleShooting').value.trim() || null,
+          status: document.getElementById('editStatus').value || null,
+          visibility: document.getElementById('editVisibility').value || null,
+        };
+
+        const data = await post('/v1/admin/memory/update', payload, {admin: true});
+        setStatus(`经验更新成功：version=${data.version}`);
+        await loadMemories();
+        await loadStats();
+      } catch (e) {
+        setStatus(`更新失败：${e.message}`, true);
+      } finally {
+        btn?.classList.remove('loading');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      bindStaticUi();
+      const baseInput = document.getElementById('entryApiBase');
+      if (baseInput && !baseInput.value) {
+        baseInput.value = window.location.origin;
+      }
+      const saved = loadAdminSession();
+      if (saved.adminKey) {
+        state.config = {...state.config, ...saved};
+        document.getElementById('entryApiBase').value = saved.base || window.location.origin;
+        document.getElementById('entryApiKey').value = saved.apiKey || '';
+        document.getElementById('entryAdminKey').value = saved.adminKey || '';
+        document.getElementById('entryTenant').value = saved.tenant_id || 'default';
+        await verifyAdmin();
+      }
+    });
+  </script>
+</body>
+</html>

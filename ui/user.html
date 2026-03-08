@@ -1,0 +1,3475 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProExp ProExp 用户经验中心</title>
+  <style>
+    :root {
+      --bg: #eef4fb;
+      --bg-grad-a: rgba(54, 139, 219, 0.2);
+      --bg-grad-b: rgba(15, 161, 132, 0.16);
+      --bg-grad-c: rgba(238, 142, 88, 0.13);
+      --panel: rgba(255, 255, 255, 0.76);
+      --panel-strong: rgba(255, 255, 255, 0.92);
+      --ink: #162437;
+      --muted: #5c7289;
+      --line: rgba(149, 171, 194, 0.28);
+      --primary: #0f8d78;
+      --primary-2: #23a48f;
+      --info: #3f8cd4;
+      --danger: #c3623a;
+      --chip: rgba(15, 141, 120, 0.1);
+      --shadow: 0 2px 4px rgba(28, 52, 76, 0.04), 0 8px 20px rgba(28, 52, 76, 0.09), 0 20px 44px rgba(28, 52, 76, 0.07);
+      --shadow-sm: 0 1px 2px rgba(28, 52, 76, 0.06), 0 3px 10px rgba(28, 52, 76, 0.06);
+      --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body[data-theme='dark'] {
+      --bg: #0e1117;
+      --bg-grad-a: rgba(86, 156, 214, 0.24);
+      --bg-grad-b: rgba(78, 201, 176, 0.2);
+      --bg-grad-c: rgba(209, 154, 102, 0.18);
+      --panel: rgba(30, 34, 44, 0.72);
+      --panel-strong: rgba(26, 30, 40, 0.95);
+      --ink: #d7dae0;
+      --muted: #9aa7b8;
+      --line: rgba(130, 144, 162, 0.26);
+      --primary: #4ec9b0;
+      --primary-2: #68d7c0;
+      --info: #5ba6e8;
+      --danger: #d97757;
+      --chip: rgba(78, 201, 176, 0.16);
+      --shadow: 0 2px 4px rgba(6, 8, 12, 0.20), 0 8px 20px rgba(6, 8, 12, 0.28), 0 20px 44px rgba(6, 8, 12, 0.22);
+      --shadow-sm: 0 1px 2px rgba(6, 8, 12, 0.20), 0 3px 10px rgba(6, 8, 12, 0.18);
+      --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--ink);
+      background:
+        radial-gradient(860px 460px at -8% -12%, var(--bg-grad-a), transparent 58%),
+        radial-gradient(980px 560px at 108% -8%, var(--bg-grad-b), transparent 62%),
+        radial-gradient(780px 480px at 52% 120%, var(--bg-grad-c), transparent 64%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.06)),
+        var(--bg);
+      background-attachment: fixed;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(140, 164, 187, 0.38); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(140, 164, 187, 0.62); }
+
+    .hidden { display: none !important; }
+
+    .glass {
+      backdrop-filter: blur(18px) saturate(1.3);
+      -webkit-backdrop-filter: blur(18px) saturate(1.3);
+      background: var(--panel);
+      border: 1px solid rgba(149, 171, 194, 0.24);
+      box-shadow: var(--shadow);
+    }
+
+    .entry-wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+    }
+    .entry-card {
+      width: min(760px, 100%);
+      border-radius: 22px;
+      padding: 32px;
+    }
+    .entry-card h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.4px; }
+    .entry-card p { margin: 8px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .col { display: grid; gap: 8px; }
+    label { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0.01em; }
+
+    input, select, textarea, button {
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      font: inherit;
+    }
+    input, select, textarea {
+      background: var(--panel-strong);
+      color: var(--ink);
+      padding: 9px 12px;
+      transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 141, 120, 0.14);
+    }
+    body[data-theme='dark'] input:focus,
+    body[data-theme='dark'] select:focus,
+    body[data-theme='dark'] textarea:focus {
+      box-shadow: 0 0 0 3px rgba(78, 201, 176, 0.18);
+    }
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    button {
+      border: none;
+      color: #fff;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      padding: 8px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: 0.01em;
+      transition: opacity 0.16s var(--ease), transform 0.14s var(--ease), box-shadow 0.16s var(--ease);
+      box-shadow: var(--shadow-inset), 0 2px 8px rgba(15, 141, 120, 0.24);
+    }
+    button:hover:not(:disabled) {
+      opacity: 0.88;
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-inset), 0 4px 14px rgba(15, 141, 120, 0.32);
+    }
+    button:active:not(:disabled) { transform: translateY(0); opacity: 0.82; }
+    button.secondary {
+      background: linear-gradient(135deg, #6d8196, #8396a8);
+      box-shadow: var(--shadow-inset), 0 2px 8px rgba(80, 100, 120, 0.18);
+    }
+    button.secondary:hover:not(:disabled) { box-shadow: var(--shadow-inset), 0 4px 14px rgba(80, 100, 120, 0.26); }
+    button.info {
+      background: linear-gradient(135deg, var(--info), #5ba4e4);
+      box-shadow: var(--shadow-inset), 0 2px 8px rgba(63, 140, 212, 0.26);
+    }
+    button.info:hover:not(:disabled) { box-shadow: var(--shadow-inset), 0 4px 14px rgba(63, 140, 212, 0.36); }
+    button.ghost {
+      color: var(--ink);
+      background: var(--panel-strong);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-sm);
+    }
+    button.ghost:hover:not(:disabled) { border-color: rgba(149, 171, 194, 0.52); }
+    button.warn {
+      background: linear-gradient(135deg, var(--danger), #e0825e);
+      box-shadow: var(--shadow-inset), 0 2px 8px rgba(195, 98, 58, 0.24);
+    }
+    button.warn:hover:not(:disabled) { box-shadow: var(--shadow-inset), 0 4px 14px rgba(195, 98, 58, 0.34); }
+    button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+    button.loading { pointer-events: none; opacity: 0.75; }
+    button.loading::after {
+      content: '';
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-left: 8px;
+      vertical-align: middle;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    .ghost.loading::after { border-color: rgba(22, 36, 55, 0.25); border-top-color: var(--ink); }
+    .btn-xs { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-icon { min-width: 40px; padding-inline: 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes kpi-pop {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .kpi-body b.updated {
+      animation: kpi-pop 0.22s var(--ease);
+    }
+    @keyframes fade-in-up {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .anim-fade { animation: fade-in-up 0.18s var(--ease); }
+
+    .entry-status { margin-top: 12px; font-size: 12px; color: var(--muted); }
+    details {
+      margin-top: 14px;
+      border: 1px solid rgba(149, 171, 194, 0.24);
+      border-radius: 13px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.48);
+    }
+    body[data-theme='dark'] details { background: rgba(40, 44, 52, 0.5); }
+    .details-body { display: grid; gap: 10px; }
+    details[open] .details-body { animation: slideDown 0.2s var(--ease); }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .helper-text { margin-top: 6px; color: var(--muted); font-size: 12px; }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 232px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, rgba(14, 36, 56, 0.97) 0%, rgba(10, 27, 42, 0.98) 100%);
+      color: #c5d7ea;
+      border-right: 1px solid rgba(94, 130, 162, 0.18);
+      padding: 18px 11px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    body[data-theme='dark'] .sidebar {
+      background: linear-gradient(180deg, #0a0e16 0%, #0d1220 100%);
+      border-right-color: rgba(97, 105, 120, 0.22);
+    }
+    .brand {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      margin-bottom: 18px;
+      padding: 4px 4px 16px;
+      border-bottom: 1px solid rgba(149, 171, 194, 0.16);
+      color: rgba(220, 240, 255, 0.92);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand::before {
+      content: '🧠';
+      font-size: 18px;
+    }
+
+    .nav-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 3px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(186, 208, 228, 0.82);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-weight: 500;
+      font-size: 13.5px;
+      transition: background 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+    }
+    .nav-btn:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.07);
+      color: rgba(220, 236, 250, 0.95);
+    }
+    .nav-btn.active {
+      background: rgba(41, 79, 114, 0.76);
+      border-color: rgba(95, 141, 183, 0.44);
+      border-left: 3px solid var(--primary-2);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(4, 18, 36, 0.28);
+    }
+    body[data-theme='dark'] .nav-btn { color: rgba(168, 180, 196, 0.82); }
+    body[data-theme='dark'] .nav-btn:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(200, 212, 228, 0.95);
+    }
+    body[data-theme='dark'] .nav-btn.active {
+      background: rgba(78, 201, 176, 0.10);
+      border-color: rgba(78, 201, 176, 0.32);
+      border-left: 3px solid #4ec9b0;
+      color: #e0faf5;
+    }
+
+    .main {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .top-strip {
+      position: sticky;
+      top: 10px;
+      z-index: 10;
+      border-radius: 13px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .strip-left, .strip-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      background: var(--chip);
+      border: 1px solid rgba(149, 171, 194, 0.20);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+      box-shadow: 0 1px 3px rgba(28, 52, 76, 0.06);
+    }
+    #chipUser::before { content: '👤 '; }
+    .badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; }
+    .badge-private  { background: rgba(91,166,232,0.15); color: #5ba6e8; border: 1px solid rgba(91,166,232,0.3); }
+    .badge-group    { background: rgba(78,201,176,0.15); color: #4ec9b0; border: 1px solid rgba(78,201,176,0.3); }
+    .badge-readonly { background: rgba(209,120,50,0.15);  color: #d17832; border: 1px solid rgba(209,120,50,0.3); }
+    .badge-active   { background: rgba(78,201,176,0.12); color: #4ec9b0; border: 1px solid rgba(78,201,176,0.25); }
+    .badge-deprecated { background: rgba(149,171,194,0.12); color: var(--muted); border: 1px solid rgba(149,171,194,0.25); text-decoration: line-through; }
+    .chip.linklike {
+      cursor: pointer;
+      border-style: dashed;
+      text-decoration: underline dotted;
+      text-underline-offset: 2px;
+    }
+    .project-switcher { position: relative; }
+    .project-switcher-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(149, 171, 194, 0.20);
+      background: var(--chip);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(28, 52, 76, 0.06);
+    }
+    .project-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      min-width: 220px;
+      max-height: 240px;
+      overflow: auto;
+      padding: 8px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--panel-strong);
+      box-shadow: var(--shadow);
+      z-index: 30;
+    }
+    .project-menu button {
+      width: 100%;
+      text-align: left;
+      margin: 0 0 6px;
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid transparent;
+      box-shadow: none;
+      padding: 8px 10px;
+    }
+    .project-menu button:hover { background: rgba(120, 150, 179, 0.12); }
+    .project-menu button.active { border-color: var(--line); background: rgba(120, 150, 179, 0.12); }
+
+    .panel {
+      border-radius: 16px;
+      padding: 16px;
+      min-width: 0;
+    }
+    .panel h3 { margin: 0 0 12px; font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+    .panel h4 { margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
+    .panel .desc { margin: -6px 0 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .tab-panel.hidden { display: none !important; }
+
+    .kpi {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .kpi-item {
+      border-radius: 13px;
+      padding: 14px 13px;
+      border: 1px solid rgba(149, 171, 194, 0.20);
+      background: linear-gradient(160deg, var(--panel-strong) 55%, rgba(215, 232, 250, 0.55));
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+    }
+    body[data-theme='dark'] .kpi-item {
+      background: linear-gradient(160deg, var(--panel-strong) 55%, rgba(50, 60, 76, 0.5));
+    }
+    .kpi-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 18px rgba(28, 52, 76, 0.12);
+    }
+    body[data-theme='dark'] .kpi-item:hover { box-shadow: 0 4px 18px rgba(6, 8, 12, 0.30); }
+    .kpi-item span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: block;
+    }
+    .kpi-item b { display: block; margin-top: 7px; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+    .kpi-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .kpi-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: rgba(var(--kpi-rgb), 0.15);
+      border: 1px solid rgba(var(--kpi-rgb), 0.28);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      transition: background 0.18s, box-shadow 0.18s;
+    }
+    .kpi-item:hover .kpi-icon {
+      background: rgba(var(--kpi-rgb), 0.24);
+      box-shadow: 0 0 12px rgba(var(--kpi-rgb), 0.22);
+    }
+    .kpi-body { display: flex; flex-direction: column; min-width: 0; }
+    .kpi-body span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .kpi-body b {
+      display: block;
+      margin-top: 4px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--ink);
+    }
+
+    .table-wrap {
+      max-height: 480px;
+      overflow-y: auto;
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      scrollbar-width: thin;
+      scrollbar-color: var(--line) transparent;
+    }
+    .table-wrap table {
+      border-radius: 0;
+      border: none;
+    }
+    .table-wrap thead th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-strong);
+      z-index: 2;
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .table-info {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 2px;
+      margin-bottom: 4px;
+    }
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .pagination button {
+      padding: 4px 10px;
+      font-size: 12px;
+      min-width: 32px;
+      background: var(--panel-strong);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      box-shadow: none;
+    }
+    .pagination button.active-page {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .pagination button:disabled { opacity: 0.4; }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .chart-card,
+    .subcard {
+      border-radius: 12px;
+      border: 1px solid rgba(149, 171, 194, 0.20);
+      background: var(--panel-strong);
+      padding: 12px;
+      min-width: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .chart-wrap { position: relative; height: 210px; }
+    .chart-wrap canvas { width: 100%; height: 100%; }
+    .chart-note { font-size: 12px; color: var(--muted); margin-top: 5px; }
+    .subcard h4 { font-size: 13.5px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding-bottom: 9px;
+    }
+    tbody tr { transition: background 0.12s var(--ease); }
+    tbody tr:nth-child(even) {
+      background: rgba(149, 171, 194, 0.04);
+    }
+    body[data-theme='dark'] tbody tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    tbody tr:hover { background: rgba(63, 140, 212, 0.05); }
+    body[data-theme='dark'] tbody tr:hover { background: rgba(78, 201, 176, 0.06); }
+    .empty-state-row td {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .empty-state-row td::before {
+      content: '—';
+      display: block;
+      font-size: 24px;
+      margin-bottom: 8px;
+      opacity: 0.4;
+    }
+    td.truncate {
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    td.truncate[title]:hover { cursor: help; }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .status {
+      border-radius: 10px;
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      background: var(--panel-strong);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .hotbar {
+      margin-top: 6px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(140, 164, 187, 0.26);
+      overflow: hidden;
+    }
+    .hotbar span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), #4b8fdb);
+      border-radius: 999px;
+    }
+    .heat-bar {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .heat-seg {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--line);
+      transition: background 0.2s;
+    }
+    .heat-seg.on-1 { background: #4ec9b0; }
+    .heat-seg.on-2 { background: #5ba6e8; }
+    .heat-seg.on-3 { background: #f59e0b; }
+    .heat-seg.on-4 { background: #f59e0b; }
+    .heat-seg.on-5 { background: #ef4444; }
+
+    .toggle-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--info), #5ba4e4);
+      border-color: transparent;
+      box-shadow: var(--shadow-inset), 0 2px 8px rgba(63, 140, 212, 0.26);
+    }
+
+    .picker {
+      border: 1px solid rgba(149, 171, 194, 0.22);
+      border-radius: 12px;
+      background: var(--panel-strong);
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+    .picker-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .picker-list {
+      max-height: 220px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 5px;
+      background: rgba(255, 255, 255, 0.38);
+    }
+    body[data-theme='dark'] .picker-list {
+      background: rgba(22, 26, 32, 0.44);
+    }
+    .picker-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      transition: background 0.12s var(--ease);
+    }
+    .picker-item:hover { background: rgba(120, 150, 179, 0.12); }
+
+    .muted { color: var(--muted); font-size: 12px; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .section-head h3, .section-head h4 { margin: 0; }
+    .section-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .refresh-stamp { color: var(--muted); font-size: 12px; }
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .toast-stack {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 60;
+      display: grid;
+      gap: 8px;
+      width: min(380px, calc(100vw - 24px));
+    }
+    .toast {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      color: #fff;
+      box-shadow: var(--shadow);
+      animation: slideInToast 0.2s var(--ease);
+    }
+    .toast.info { background: linear-gradient(135deg, var(--info), #6bb1ea); }
+    .toast.success { background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
+    .toast.error { background: linear-gradient(135deg, var(--danger), #e0825e); }
+    .toast-close {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      padding: 0 0 0 8px;
+      font-size: 16px;
+      opacity: 0.7;
+      box-shadow: none;
+      min-width: unset;
+      line-height: 1;
+    }
+    .toast-close:hover { opacity: 1; transform: none; }
+    @keyframes slideInToast {
+      from { opacity: 0; transform: translateY(-8px) translateX(8px); }
+      to { opacity: 1; transform: translateY(0) translateX(0); }
+    }
+    .visibility-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .vis-private { background: rgba(63, 140, 212, 0.14); color: #2d78bb; }
+    .vis-group { background: rgba(15, 141, 120, 0.14); color: #0f8d78; }
+    .vis-shared { background: rgba(227, 138, 86, 0.14); color: #ba633d; }
+    .heat-dots { color: #f0b44c; letter-spacing: 1px; font-size: 12px; }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid rgba(149, 171, 194, 0.14);
+      font-size: 12px;
+      color: rgba(186, 208, 228, 0.6);
+    }
+    .sidebar-footer strong { color: rgba(220, 240, 255, 0.85); display: block; margin-bottom: 2px; }
+    .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .project-chip-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .drawer-entry {
+      border: 1px dashed rgba(149, 171, 194, 0.28);
+      background: rgba(255, 255, 255, 0.36);
+    }
+    .preview-card { display: grid; gap: 8px; }
+    .preview-card b { font-size: 15px; }
+    .preview-meta { color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 1200px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .split-2 { grid-template-columns: 1fr; }
+      .kpi { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div id="entryView" class="entry-wrap">
+    <section class="entry-card glass">
+      <h1>欢迎使用 ProExp</h1>
+      <p>先注册或登录，再进入主页面。刷新后会自动恢复登录状态。</p>
+
+      <div class="row">
+        <div class="col" style="flex:1; min-width:240px">
+          <label>用户名</label>
+          <input id="entryUserId" placeholder="例如：zhangsan" />
+        </div>
+        <div class="col" style="flex:1; min-width:240px">
+          <label>密码</label>
+          <input id="entryPassword" type="password" placeholder="至少 6 位密码" />
+        </div>
+        <div class="col hidden" id="entryApiKeyWrap" style="flex:1; min-width:220px">
+          <label>访问密钥</label>
+          <input id="entryApiKey" placeholder="请向管理员获取" />
+          <div class="helper-text">这是进入系统的统一访问密钥，不代表用户身份。</div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button id="enterBtn">登录并进入</button>
+        <button class="secondary" id="registerBtn">注册并进入</button>
+      </div>
+      <div id="entryStatus" class="entry-status">请先注册或登录。</div>
+    </section>
+  </div>
+
+  <div id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">ProExp 用户经验中心</div>
+      <button class="nav-btn active" data-tab="dashboard">总览</button>
+      <button class="nav-btn" data-tab="my">我的经验</button>
+      <button class="nav-btn" data-tab="share">分享</button>
+      <button class="nav-btn" data-tab="projects">项目</button>
+      <div class="sidebar-footer">
+        <strong id="sidebarUserId">-</strong>
+        <span id="sidebarProjectId">项目: -</span>
+      </div>
+      <button class="nav-btn" id="changePasswordBtn" style="margin-bottom:4px">修改密码</button>
+      <button class="nav-btn" data-action="logout">退出当前用户</button>
+    </aside>
+
+    <main class="main">
+      <section class="top-strip glass">
+        <div class="strip-left">
+          <span class="chip" id="chipUser">用户：-</span>
+          <div class="project-switcher">
+            <button id="projectSwitcherBtn" class="project-switcher-btn" type="button">▾ 当前项目：-</button>
+            <div id="projectSwitcherMenu" class="project-menu hidden"></div>
+          </div>
+          <span class="chip linklike" id="chipProjectCount" title="点击查看项目详情">项目数：0</span>
+          <span class="chip linklike" id="chipShareCount" title="点击查看分享记录">收到分享：0</span>
+        </div>
+        <div class="strip-right">
+          <button id="openComposerBtn">+ 新增经验</button>
+          <button class="ghost" id="themeBtn">切换深色</button>
+          <button class="ghost btn-icon" id="reloadBootstrapBtn" title="重新加载用户/项目信息">↻</button>
+        </div>
+      </section>
+
+      <section id="tab-dashboard" class="panel glass tab-panel">
+        <div class="section-head">
+          <div>
+            <h3>总览</h3>
+            <p class="desc">核心数据和可视化。支持浅色/深色模式。</p>
+            <div class="helper-text" id="dashboardScopeHint">当前数据范围：当前项目</div>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampDashboard">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadDashboardBtn" title="刷新总览">↻</button>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-item" style="--kpi-rgb:78,201,176">
+            <div class="kpi-icon">📚</div>
+            <div class="kpi-body"><span>经验总数</span><b id="kpiMemory">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:91,166,232">
+            <div class="kpi-icon">✏️</div>
+            <div class="kpi-body"><span>我的经验</span><b id="kpiOwn">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:209,120,50">
+            <div class="kpi-icon">🔗</div>
+            <div class="kpi-body"><span>项目/共享</span><b id="kpiExternal">0</b></div>
+          </div>
+          <div class="kpi-item" style="--kpi-rgb:160,100,230">
+            <div class="kpi-icon">📁</div>
+            <div class="kpi-body"><span>当前项目</span><b id="kpiProject" style="font-size:16px">-</b></div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px; align-items:center;">
+          <label class="checkbox-inline"><input type="checkbox" id="dashIncludeProject" /> 检索项目共享经验</label>
+          <div class="panel-actions">
+            <button class="ghost" id="goMyMemoriesBtn">查看我的经验</button>
+            <button class="ghost" id="goShareTabBtn">查看分享记录</button>
+          </div>
+        </div>
+
+        <div class="split-2" style="margin-top:10px;">
+          <div class="chart-card">
+            <h4>经验范围分布</h4>
+            <div class="chart-wrap"><canvas id="visDonutChart"></canvas></div>
+            <div class="chart-note" id="visDonutNote">-</div>
+          </div>
+          <div class="chart-card">
+            <h4>热度前五</h4>
+            <div class="chart-wrap"><canvas id="heatBarChart"></canvas></div>
+            <div class="chart-note">数值越高，说明越常用且反馈更好。</div>
+          </div>
+        </div>
+
+        <table id="dashboardHotTable" style="margin-top:10px;">
+          <thead><tr><th>标题</th><th>热度</th><th>更新频次(30天)</th><th>最近更新时间</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button class="ghost btn-xs" id="dashHotMoreBtn" style="margin-top:6px;display:none;">显示更多</button>
+      </section>
+
+      <section id="tab-projects" class="panel glass tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>项目</h3>
+            <p class="desc">查看你所在项目及项目共享经验。</p>
+            <div class="helper-text" id="projectsScopeHint">当前查看：当前项目</div>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampProjects">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadProjectMemoryListBtn" title="刷新项目经验">↻</button>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <div class="section-head">
+            <h4>我的项目</h4>
+            <div class="section-tools">
+              <button class="ghost btn-xs" id="toggleProjectJoinBtn">+ 加入项目</button>
+              <button class="ghost btn-xs" id="toggleProjectCreateBtn">+ 创建项目</button>
+            </div>
+          </div>
+          <div id="projectJoinRow" class="row hidden" style="margin-bottom:10px;">
+            <input id="newProjectInput" placeholder="项目 ID，例如 dev-team" style="flex:1; min-width:220px" />
+            <button class="btn-xs" id="confirmJoinProjectBtn">确认加入</button>
+            <button class="ghost btn-xs" id="cancelJoinProjectBtn">取消</button>
+          </div>
+          <div id="projectCreateRow" class="row hidden" style="margin-bottom:10px;">
+            <input id="createProjectIdInput" placeholder="新项目 ID，例如 backend-team" style="flex:1; min-width:220px" />
+            <button class="btn-xs" id="confirmCreateProjectBtn">创建并成为管理员</button>
+            <button class="ghost btn-xs" id="cancelCreateProjectBtn">取消</button>
+          </div>
+          <div id="projectTable" class="project-chip-grid"></div>
+        </div>
+
+        <div class="subcard" style="margin-top:12px;">
+          <div class="section-head">
+            <h4>项目经验</h4>
+            <div class="section-tools">
+              <select id="projectScopeFilter"><option value="current">当前项目</option><option value="all">全部项目</option></select>
+              <input id="projectMemoryFilter" placeholder="搜索项目经验（标题/用户）" style="flex:1; min-width:220px" />
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <h5 style="margin:0 0 4px;">项目共享经验 <span id="groupMemoryCount" class="muted" style="font-size:0.85em;"></span></h5>
+            <div class="table-wrap">
+              <table id="groupMemoryTable">
+                <thead><tr><th>标题</th><th>来源用户</th><th>所属项目</th><th>热度</th><th>操作</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div style="margin-top:16px;">
+            <h5 style="margin:0 0 4px;">分享至此项目 <span id="sharedMemoryCount" class="muted" style="font-size:0.85em;"></span></h5>
+            <div class="table-wrap">
+              <table id="sharedToProjectTable">
+                <thead><tr><th>标题</th><th>分享者</th><th>来源项目</th><th>热度</th><th>操作</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="subcard hidden" id="projectManagePanel" style="margin-top:12px;">
+          <div class="section-head">
+            <h4>项目管理：<span id="managePanelProjectId">-</span></h4>
+            <div class="section-tools">
+              <button class="ghost btn-xs" id="closeProjectManagePanelBtn">✕ 关闭</button>
+            </div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <strong>成员列表</strong>
+            <div id="projectMemberList" style="margin-top:6px;"></div>
+          </div>
+          <div class="row" style="margin-top:8px;gap:6px;">
+            <input id="addMemberUserId" placeholder="用户 ID" style="flex:1;min-width:160px;" />
+            <select id="addMemberRole">
+              <option value="member">成员</option>
+              <option value="admin">管理员</option>
+            </select>
+            <button class="btn-xs" id="addMemberBtn">添加成员</button>
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border,#ddd);" id="projectJoinModeSection">
+            <strong>加入方式：</strong>
+            <select id="projectJoinModeSelect" style="margin:0 8px;">
+              <option value="apply">需要申请审批</option>
+              <option value="open">开放加入（任何人可直接加入）</option>
+            </select>
+            <button class="btn-xs" id="saveJoinModeBtn">保存</button>
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border,#ddd);">
+            <strong>加入申请 <span id="pendingRequestCountLabel" class="muted"></span></strong>
+            <div id="joinRequestsList" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-my" class="panel glass tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>我的经验</h3>
+            <p class="desc">新增、检索、筛选、删除和恢复都集中在这里。</p>
+            <div class="helper-text" id="myScopeHint">当前数据范围：当前项目</div>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampMy">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadMyMemoriesBtn" title="刷新我的经验">↻</button>
+          </div>
+        </div>
+
+        <div class="subcard" id="composerCard">
+          <div class="section-head" style="cursor:pointer;" id="composerToggle">
+            <h4>新增经验</h4>
+            <span id="composerToggleIcon" class="muted" style="font-size:12px;">▼ 展开</span>
+          </div>
+          <div id="composerBody" class="hidden">
+            <div class="field-row">
+              <label>标题（必填）</label>
+              <input id="createTitle" type="text" placeholder="例如：解决 npm 全局安装权限问题" style="width:100%"/>
+            </div>
+            <div class="field-row">
+              <label>解决方案</label>
+              <textarea id="createSolutions" placeholder="记录有效的解决方案、步骤或命令..." rows="4"></textarea>
+            </div>
+            <div class="field-row">
+              <label>排查过程（可选）</label>
+              <textarea id="createTroubleShooting" placeholder="记录排查过程、报错信息、关键发现..." rows="3"></textarea>
+            </div>
+            <div class="row" style="margin-top:8px; align-items:center;">
+              <select id="createVisibility">
+                <option value="private">仅自己可见</option>
+                <option value="group">项目内可见</option>
+              </select>
+              <div id="createProjectRow" class="row hidden" style="margin:0;">
+                <label class="helper-text">保存到项目</label>
+                <select id="createProjectId"></select>
+              </div>
+              <div class="helper-text" id="createProjectHint">当前项目：-</div>
+              <span class="helper-text">保存时默认按 4 星质量入库。</span>
+              <select id="createRating" class="hidden"><option value="4" selected>评分 4</option></select>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <button class="primary" id="saveMemoryBtn">保存经验</button>
+            </div>
+            <div id="createResult" class="subcard" style="margin-top:10px; min-height:110px;"></div>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <div class="section-head">
+            <h4>🔍 检索经验</h4>
+            <span class="helper-text">快捷键：/ 或 Ctrl+K 可直接聚焦检索框</span>
+          </div>
+          <div class="row">
+            <input id="searchQuery" placeholder="输入关键词" style="flex:2; min-width:220px" />
+            <select id="searchProject"></select>
+            <select id="searchTopK">
+              <option value="5">显示 5 条</option>
+              <option value="10" selected>显示 10 条</option>
+              <option value="20">显示 20 条</option>
+            </select>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <label class="checkbox-inline"><input type="checkbox" id="searchIncludeProject" /> 检索项目共享经验</label>
+            <label class="chip"><input type="checkbox" id="searchIncludeShared" checked /> 包含分享经验</label>
+            <button class="info" id="searchMemoriesBtn">开始检索</button>
+          </div>
+          <div class="table-info" id="searchTableInfo"></div>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table id="searchTable">
+              <thead><tr><th>标题</th><th>来源</th><th>匹配分</th><th>范围</th><th>操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <button class="ghost btn-xs active" data-my-view="all" id="myViewAll">全部</button>
+          <button class="ghost btn-xs" data-my-view="own" id="myViewOwn">我创建的</button>
+          <button class="ghost btn-xs" data-my-view="readonly" id="myViewReadonly">收到的分享</button>
+          <button class="ghost btn-xs" data-my-view="deleted" id="myViewDeleted">已删除</button>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <input id="myTitleSearch" placeholder="搜索标题" style="flex:1; min-width:220px" />
+          <select id="myProjectFilter"></select>
+          <select id="myUpdatedDays">
+            <option value="0">更新时间：全部</option>
+            <option value="7">最近 7 天更新</option>
+            <option value="30">最近 30 天更新</option>
+            <option value="90">最近 90 天更新</option>
+          </select>
+          <select id="myUsedDays">
+            <option value="0">使用时间：全部</option>
+            <option value="7">最近 7 天使用</option>
+            <option value="30">最近 30 天使用</option>
+            <option value="90">最近 90 天使用</option>
+            <option value="-30">30 天未使用</option>
+          </select>
+          <select id="mySortBy">
+            <option value="heat_desc">排序：按热度</option>
+            <option value="updated_desc">排序：按更新时间</option>
+            <option value="used_desc">排序：按最近使用</option>
+          </select>
+          <label class="chip"><input type="checkbox" id="myIncludeGroup" /> 包含项目共享经验</label>
+          <label class="chip"><input type="checkbox" id="myIncludeShared" checked /> 包含分享经验</label>
+        </div>
+
+        <div id="myBulkBar" class="row hidden" style="margin-top:8px; align-items:center;">
+          <span class="refresh-stamp" id="myBulkCount">已选 0 条</span>
+          <button class="warn btn-xs" id="myBulkDeleteBtn">删除所选</button>
+          <button class="ghost btn-xs" id="myBulkExportBtn">导出 JSON</button>
+          <button class="ghost btn-xs" id="myBulkClearBtn">取消选择</button>
+        </div>
+
+        <div class="subcard" style="margin-top:10px;">
+          <div class="section-head" style="margin-bottom:6px;">
+            <h4>经验列表</h4>
+          </div>
+          <div class="table-info" id="myMemoryTableInfo"></div>
+          <div class="table-wrap">
+            <table id="myMemoryTable">
+              <thead><tr><th><input type="checkbox" id="mySelectAll" /></th><th>标题</th><th>来源</th><th>项目</th><th>热度</th><th>更新时间</th><th>操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="myMemoryPagination"></div>
+        </div>
+
+        <div class="split-2 hidden" id="myDetailEditPanel" style="margin-top:10px;">
+          <div class="subcard">
+            <h4>详情预览</h4>
+            <div id="myDetailCard" class="preview-card"><div class="muted">请选择一条经验查看详情</div></div>
+          </div>
+          <div class="subcard">
+            <h4>编辑我的经验</h4>
+            <div class="row">
+              <input id="myEditMemoryId" placeholder="memory_id" readonly style="min-width:220px" />
+              <input id="myEditTitle" placeholder="标题" style="flex:1; min-width:180px" />
+              <select id="myEditVisibility"><option value="private">private</option><option value="group">group</option></select>
+            </div>
+            <div class="row" style="margin-top:6px; align-items:center; gap:8px;">
+              <label style="white-space:nowrap; font-size:0.9em;">归属项目：</label>
+              <select id="myEditProjectSelect" style="flex:1; min-width:160px;"></select>
+            </div>
+            <div class="field-row" style="margin-top:8px;">
+              <label>解决方案</label>
+              <textarea id="myEditSolutions" placeholder="解决方案..." rows="4"></textarea>
+            </div>
+            <div class="field-row" style="margin-top:8px;">
+              <label>排查过程</label>
+              <textarea id="myEditTroubleShooting" placeholder="排查过程/记录..." rows="3"></textarea>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <button class="ghost" id="myCancelEditBtn">取消</button>
+              <button id="mySaveEditBtn">保存修改</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-share" class="panel glass tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>分享</h3>
+            <p class="desc">创建分享与查看分享记录。</p>
+          </div>
+          <div class="section-tools">
+            <span class="refresh-stamp" id="stampShare">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadSharesBtn" title="刷新分享记录">↻</button>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h4>创建新分享</h4>
+          <div class="row" style="margin-bottom:8px;">
+            <input id="shareMemoryFilter" placeholder="搜索要分享的经验" style="flex:1; min-width:220px" />
+          </div>
+          <div class="row">
+            <select id="shareMemorySelect" style="flex:1; min-width:240px"></select>
+            <button id="createShareBatchBtn">批量分享</button>
+          </div>
+
+          <div class="split-2" style="margin-top:10px;">
+            <div class="picker">
+              <div class="picker-toolbar">
+                <label>目标用户</label>
+                <div class="section-tools">
+                  <button class="ghost btn-xs" id="shareUserSelectAllBtn">全选</button>
+                  <button class="ghost btn-xs" id="shareUserClearBtn">清空</button>
+                </div>
+                <input id="shareUserFilter" placeholder="搜索用户" style="min-width:130px" />
+              </div>
+              <div class="picker-list" id="shareUserList"></div>
+              <div class="muted" id="shareUserCount">已选 0 人</div>
+            </div>
+
+            <div class="picker">
+              <div class="picker-toolbar">
+                <label>目标项目</label>
+                <div class="section-tools">
+                  <button class="ghost btn-xs" id="shareProjectSelectAllBtn">全选</button>
+                  <button class="ghost btn-xs" id="shareProjectClearBtn">清空</button>
+                </div>
+                <input id="shareProjectFilter" placeholder="搜索项目" style="min-width:130px" />
+              </div>
+              <div class="picker-list" id="shareProjectList"></div>
+              <div class="muted" id="shareProjectCount">已选 0 项</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subcard" style="margin-top:12px;">
+          <div class="section-head">
+            <h4>收到的分享</h4>
+            <div class="section-tools">
+              <select id="shareStatusFilterIncoming">
+                <option value="">状态：全部</option>
+                <option value="active">待接受</option>
+                <option value="accepted">已接受</option>
+                <option value="dismissed">已忽略</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-info" id="shareTableIncomingInfo"></div>
+          <div class="table-wrap">
+            <table id="shareTableIncoming">
+              <thead><tr><th>标题</th><th>来自</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="subcard" style="margin-top:12px;">
+          <div class="section-head">
+            <h4>发出的分享</h4>
+            <div class="section-tools">
+              <select id="shareStatusFilterOutgoing">
+                <option value="">状态：全部</option>
+                <option value="active">待接受</option>
+                <option value="accepted">已接受</option>
+                <option value="revoked">已撤回</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-info" id="shareTableOutgoingInfo"></div>
+          <div class="table-wrap">
+            <table id="shareTableOutgoing">
+              <thead><tr><th>标题</th><th>目标</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <div id="status" class="status">ready</div>
+    </main>
+  </div>
+  <input id="entryApiBase" type="hidden" /><input id="entryTenant" type="hidden" value="default" /><input id="entryPreferredProject" type="hidden" /><div id="toastStack" class="toast-stack"></div>
+
+  <script>
+    const MY_PAGE_SIZE = 25;
+
+    const state = {
+      config: {
+        base: window.location.origin,
+        apiKey: '',
+        tenant_id: 'default',
+        user_id: '',
+        project_id: 'p1'
+      },
+      bootstrap: null,
+      projects: [],
+      projectRoles: {},
+      userOptions: [],
+      memories: [],
+      pending: 0,
+      lastClickedButton: null,
+      refreshMarks: {},
+      projectMenuOpen: false,
+      latestSearch: [],
+      dashboardHot: [],
+      dashboardHotExpanded: false,
+      dashboardIncludeGroup: false,
+      searchIncludeGroup: false,
+      myMemoryItems: [],
+      selectedShareUsers: new Set(),
+      selectedShareProjects: new Set(),
+      myViewMode: 'all',
+      myPage: 0,
+      myMemoriesFiltered: [],
+      selectedOwnMemoryIds: new Set(),
+      currentMyMemory: null,
+      uiConfig: {auth_required: false, default_project_id: 'p1'},
+      authSession: {sessionToken: '', userId: ''},
+    };
+
+    function normalizeBase(raw) {
+      const value = (raw || '').trim();
+      if (!value) return window.location.origin;
+      if (/^https?:\/\//i.test(value)) return value.replace(/\/+$/, '');
+      if (value.startsWith('/')) return window.location.origin.replace(/\/+$/, '') + value;
+      return `http://${value}`.replace(/\/+$/, '');
+    }
+
+    function toTimeSafe(v) {
+      if (!v) return 0;
+      const t = new Date(v).getTime();
+      return Number.isFinite(t) ? t : 0;
+    }
+
+    function escHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function truncateText(str, maxLen = 80) {
+      if (!str) return '';
+      return str.length > maxLen ? str.slice(0, maxLen) + '…' : str;
+    }
+
+    function dataAttrName(key) {
+      return key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`);
+    }
+
+    function actionButtonHtml(label, action, data = {}, className = '') {
+      const attrs = Object.entries(data)
+        .filter(([, value]) => value !== undefined && value !== null)
+        .map(([key, value]) => `data-${dataAttrName(key)}="${escHtml(value)}"`)
+        .join(' ');
+      const classes = ['action-btn', className].filter(Boolean).join(' ');
+      return `<button type="button" class="${classes}" data-action="${escHtml(action)}" ${attrs}>${escHtml(label)}</button>`;
+    }
+
+    function bindActionButtons(root = document) {
+      if (!root || !root.querySelectorAll) return;
+      root.querySelectorAll('[data-action]').forEach((btn) => {
+        if (btn.dataset.bound === '1') return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', async () => {
+          const {action, memoryId, shareId, useful, silent, title} = btn.dataset;
+          if (action === 'feedback' && memoryId) return feedback(memoryId, useful === 'true');
+          if (action === 'acceptShare' && shareId) return acceptShare(shareId);
+          if (action === 'dismissShare' && shareId) return dismissShare(shareId);
+          if (action === 'revokeShare' && shareId) return revokeShare(shareId);
+          if (action === 'bookmark' && memoryId) return bookmarkMemory(memoryId, silent === 'true');
+          if (action === 'projectAdminMemoryAction' && memoryId) {
+            const adminAction = btn.dataset.memoryAction;
+            if (!window.confirm(`确认要${adminAction === 'deprecate' ? '过期' : '恢复'}该项目经验吗？`)) return;
+            btn.disabled = true;
+            try {
+              await post('/v1/project/admin/memory/action', {
+                tenant_id: state.config.tenant_id,
+                project_id: state.config.project_id,
+                requester_user_id: state.config.user_id,
+                memory_id: memoryId,
+                action: adminAction,
+              });
+              await loadProjectMemoryList();
+              setStatus(`已${adminAction === 'deprecate' ? '过期' : '恢复'}项目经验。`);
+            } catch (e) {
+              setStatus(`操作失败：${e.message}`, true);
+            } finally {
+              btn.disabled = false;
+            }
+            return;
+          }
+          if (action === 'deleteOwnMemory' && memoryId) return deleteOwnMemory(memoryId, title);
+          if (action === 'restoreOwnMemory' && memoryId) return restoreOwnMemory(memoryId);
+          if (action === 'showDetail' && memoryId) return;
+          if (action === 'editOwnMemory' && memoryId) return;
+        });
+      });
+    }
+
+    function renderEmptyRow(tbody, columns, text = '暂无数据') {
+      const tr = document.createElement('tr');
+      tr.className = 'empty-state-row';
+      tr.innerHTML = `<td colspan="${columns}">${escHtml(text)}</td>`;
+      tbody.appendChild(tr);
+    }
+
+    function setRefreshMark(key) {
+      state.refreshMarks[key] = new Date().toLocaleTimeString();
+      const el = document.getElementById(`stamp${key}`);
+      if (el) el.textContent = `最后刷新：${state.refreshMarks[key]}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      let stack = document.getElementById('toastStack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'toastStack';
+        stack.className = 'toast-stack';
+        document.body.appendChild(stack);
+      }
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${escHtml(msg)}</span><button class="toast-close" type="button" onclick="this.closest('.toast').remove()">✕</button>`;
+      stack.appendChild(toast);
+      setTimeout(() => toast.remove(), 5000);
+    }
+
+    function sourceChipHtml(item) {
+      if (item.visibility === 'group') return '<span class="badge badge-group">项目</span>';
+      return '<span class="badge badge-private">私有</span>';
+    }
+
+    function permissionChipHtml(item) {
+      if (item.read_only) return ' <span class="badge badge-readonly">只读</span>';
+      return '';
+    }
+
+    function shareStatusChipHtml(status) {
+      const mapping = {
+        active: '<span class="visibility-chip vis-private">待接受</span>',
+        accepted: '<span class="visibility-chip vis-group">已接受</span>',
+        revoked: '<span class="visibility-chip vis-shared">已撤回</span>',
+        dismissed: '<span class="visibility-chip vis-shared">已忽略</span>',
+      };
+      return mapping[status] || `<span class="visibility-chip vis-shared">${escHtml(status || '-')}</span>`;
+    }
+
+    function formatHeat(value) {
+      const num = Number(value || 0);
+      return Number.isFinite(num) ? num.toFixed(1) : '0.0';
+    }
+
+    function heatBarHtml(score) {
+      const s = Math.round(Math.min(5, Math.max(0, (score || 0) / 2)));
+      return `<div class="heat-bar" title="热度 ${Number(score || 0).toFixed(1)}">${
+        [1, 2, 3, 4, 5].map((i) => `<div class="heat-seg${i <= s ? ` on-${i}` : ''}"></div>`).join('')
+      }</div>`;
+    }
+
+    function renderCreateResult(data, autoCommit) {
+      const box = document.getElementById('createResult');
+      if (!box) return;
+      const card = data?.draft?.card || null;
+      const commit = data?.commit || null;
+      if (!card) {
+        box.innerHTML = '<div class="muted">暂无预览内容</div>';
+        return;
+      }
+      let statusHtml = '预览已生成';
+      if (autoCommit && commit) {
+        const action = commit.action || '';
+        if (action === 'created') {
+          statusHtml = '✓ 已创建新经验';
+        } else if (action === 'overwritten_title') {
+          statusHtml = '⚠️ 已覆盖同名旧经验（标题相同的旧条目被更新）';
+        } else if (action === 'updated') {
+          statusHtml = '🔄 已更新相似经验（系统识别到内容相似的旧条目并将其更新）';
+        } else if (!commit.committed) {
+          statusHtml = `⚠️ 保存未完成：${escHtml(commit.reason || commit.action || '未知原因')}`;
+        } else {
+          statusHtml = `✓ 已保存（${escHtml(action)}）`;
+        }
+        if (commit.memory_id) statusHtml += `<span class="muted" style="font-size:11px;"> · id: ${escHtml(commit.memory_id)}</span>`;
+      }
+      box.innerHTML = `
+        <div class="preview-card">
+          <b>${escHtml(card.title)}</b>
+          ${card.solutions ? `<div style="margin-top:8px;"><strong>解决方案：</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 0">${escHtml(card.solutions)}</pre></div>` : ''}
+          <div class="preview-meta" style="margin:6px 0;">${statusHtml}</div>
+          ${card.trouble_shooting ? `<div><strong>排查过程：</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 0">${escHtml(card.trouble_shooting)}</pre></div>` : ''}
+        </div>`;
+    }
+
+    function toggleComposer() {
+      const body = document.getElementById('composerBody');
+      const icon = document.getElementById('composerToggleIcon');
+      if (!body) return;
+      const collapsed = body.classList.contains('hidden');
+      body.classList.toggle('hidden', !collapsed);
+      if (icon) icon.textContent = collapsed ? '▲ 收起' : '▼ 展开';
+    }
+
+    function openComposer() {
+      const body = document.getElementById('composerBody');
+      const icon = document.getElementById('composerToggleIcon');
+      if (!body) return;
+      body.classList.remove('hidden');
+      if (icon) icon.textContent = '▲ 收起';
+    }
+
+    function renderProjectSwitcher() {
+      const btn = document.getElementById('projectSwitcherBtn');
+      const menu = document.getElementById('projectSwitcherMenu');
+      if (!btn || !menu) return;
+      btn.textContent = `▾ 当前项目：${state.config.project_id || '-'}`;
+      btn.title = '项目 ID，不是显示名';
+      menu.innerHTML = '';
+      (state.projects || []).forEach((project) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = project.project_id;
+        item.classList.toggle('active', project.project_id === state.config.project_id);
+        item.addEventListener('click', () => selectProject(project.project_id));
+        menu.appendChild(item);
+      });
+    }
+
+    function toggleProjectMenu() {
+      const menu = document.getElementById('projectSwitcherMenu');
+      if (!menu) return;
+      state.projectMenuOpen = !state.projectMenuOpen;
+      menu.classList.toggle('hidden', !state.projectMenuOpen);
+    }
+
+    function closeProjectMenu() {
+      const menu = document.getElementById('projectSwitcherMenu');
+      if (!menu) return;
+      state.projectMenuOpen = false;
+      menu.classList.add('hidden');
+    }
+
+    function selectProject(projectId) {
+      state.config.project_id = projectId;
+      saveLastProject(projectId);
+      closeProjectMenu();
+      updateTopStrip();
+      loadDashboard();
+      loadMyMemories();
+      loadShares();
+      loadProjectMemoryList();
+      setStatus(`已切换项目：${projectId}`);
+    }
+
+    function setStatus(msg, isError = false, {toast = true} = {}) {
+      const statusEl = document.getElementById('status');
+      if (statusEl) {
+        statusEl.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        statusEl.style.color = isError ? '#bc542b' : 'var(--muted)';
+      }
+      const entryStatus = document.getElementById('entryStatus');
+      if (entryStatus && !document.getElementById('entryView').classList.contains('hidden')) {
+        entryStatus.textContent = msg;
+        entryStatus.style.color = isError ? '#bc542b' : 'var(--muted)';
+      }
+      if (toast && !msg.startsWith('正在')) {
+        showToast(msg, isError ? 'error' : 'success');
+      }
+    }
+
+    function setBusy(busy) {
+      state.pending = busy ? state.pending + 1 : Math.max(0, state.pending - 1);
+      const active = state.pending > 0;
+      document.querySelectorAll('button').forEach((btn) => {
+        btn.disabled = active;
+        if (!active) btn.classList.remove('loading');
+      });
+      if (active && state.lastClickedButton) state.lastClickedButton.classList.add('loading');
+    }
+
+    async function post(path, body, extraHeaders = {}) {
+      const headers = {'Content-Type': 'application/json', ...extraHeaders};
+      if (state.config.apiKey) headers['X-API-Key'] = state.config.apiKey;
+      setBusy(true);
+      setStatus('正在加载…', false, {toast: false});
+      try {
+        const resp = await fetch(state.config.base + path, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body)
+        });
+        if (!resp.ok) throw new Error(`${resp.status} ${await resp.text()}`);
+        return await resp.json();
+      } catch (err) {
+        if (err instanceof TypeError) {
+          throw new Error(`网络不可达，请检查 API 地址：${state.config.base}`);
+        }
+        throw err;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function saveTheme(theme) {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('memory-user-theme', theme);
+    }
+
+    function loadLastProject() {
+      return typeof localStorage !== 'undefined' ? (localStorage.getItem('memory-last-project') || null) : null;
+    }
+
+    function saveLastProject(projectId) {
+      if (projectId && typeof localStorage !== 'undefined') localStorage.setItem('memory-last-project', projectId);
+    }
+
+    function loadKnownProjects() {
+      try {
+        if (typeof localStorage === 'undefined') return [];
+        return JSON.parse(localStorage.getItem('memory-known-projects') || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function addKnownProject(projectId) {
+      const list = new Set(loadKnownProjects());
+      if (projectId) list.add(projectId);
+      if (typeof localStorage !== 'undefined') localStorage.setItem('memory-known-projects', JSON.stringify([...list]));
+    }
+
+    function removeKnownProject(projectId) {
+      const list = new Set(loadKnownProjects());
+      list.delete(projectId);
+      if (typeof localStorage !== 'undefined') localStorage.setItem('memory-known-projects', JSON.stringify([...list]));
+    }
+
+    function loadUserSession() {
+      try {
+        if (typeof localStorage === 'undefined') return {};
+        return JSON.parse(localStorage.getItem('memory-user-session') || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveUserSession(sessionToken, userId) {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('memory-user-session', JSON.stringify({sessionToken, userId}));
+    }
+
+    function clearUserSession() {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('memory-user-session');
+      state.authSession = {sessionToken: '', userId: ''};
+    }
+
+    async function tryRestoreUserSession() {
+      const saved = loadUserSession();
+      if (!saved.sessionToken || !saved.userId) return false;
+      const resp = await fetch(window.location.origin + '/v1/auth/session', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tenant_id: state.config.tenant_id, session_token: saved.sessionToken}),
+      });
+      if (!resp.ok) return false;
+      const data = await resp.json();
+      if (!data.authenticated) return false;
+      state.authSession = {sessionToken: data.session_token, userId: data.user_id};
+      state.config.user_id = data.user_id;
+      await loadBootstrapData(loadLastProject() || state.uiConfig.default_project_id || null);
+      document.getElementById('entryView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      initTheme();
+      await loadDashboard();
+      await loadMyMemories();
+      await loadShares();
+      setStatus('已恢复登录状态。');
+      return true;
+    }
+
+    async function loadUiConfig() {
+      const resp = await fetch(window.location.origin + '/v1/ui-config');
+      if (!resp.ok) throw new Error('无法加载界面配置');
+      const data = await resp.json();
+      state.uiConfig = data;
+      state.config.base = window.location.origin;
+      state.config.tenant_id = data.tenant_id || 'default';
+      document.getElementById('entryTenant').value = state.config.tenant_id;
+      document.getElementById('entryApiBase').value = state.config.base;
+      const keyWrap = document.getElementById('entryApiKeyWrap');
+      if (keyWrap) keyWrap.classList.toggle('hidden', !data.auth_required);
+      return data;
+    }
+
+    function applyTheme(theme) {
+      const nextTheme = theme === 'dark' ? 'dark' : 'light';
+      document.body.setAttribute('data-theme', nextTheme);
+      const btn = document.getElementById('themeBtn');
+      if (btn) {
+        btn.textContent = nextTheme === 'dark' ? '切换浅色' : '切换深色';
+      }
+    }
+
+    function initTheme() {
+      const saved = typeof localStorage !== 'undefined' ? (localStorage.getItem('memory-user-theme') || 'light') : 'light';
+      applyTheme(saved);
+    }
+
+    function toggleTheme() {
+      const current = document.body.getAttribute('data-theme') || 'light';
+      const next = current === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      saveTheme(next);
+      requestAnimationFrame(() => {
+        drawVisibilityDonut(state.memories || []);
+        drawHeatBars(state.dashboardHot || []);
+      });
+    }
+
+    function fillSelect(selectId, options, valueKey = 'value', labelKey = 'label', selected = null) {
+      const el = document.getElementById(selectId);
+      if (!el) return;
+      el.innerHTML = '';
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        const val = typeof opt === 'string' ? opt : opt[valueKey];
+        const label = typeof opt === 'string' ? opt : opt[labelKey];
+        o.value = val;
+        o.textContent = label;
+        if (selected !== null && selected === val) o.selected = true;
+        el.appendChild(o);
+      });
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tab}`);
+      });
+      document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      if (tab === 'projects') requestAnimationFrame(() => loadProjectMemoryList());
+    }
+
+    function bindStaticUi() {
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (button) state.lastClickedButton = button;
+        if (!event.target.closest('.project-switcher')) closeProjectMenu();
+      });
+      document.getElementById('enterBtn')?.addEventListener('click', () => verifyAndEnter('login'));
+      document.getElementById('registerBtn')?.addEventListener('click', () => verifyAndEnter('register'));
+      document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.querySelector('[data-action="logout"]')?.addEventListener('click', logout);
+      document.getElementById('changePasswordBtn')?.addEventListener('click', () => {
+        const oldPw = window.prompt('请输入当前密码：');
+        if (!oldPw) return;
+        const newPw = window.prompt('请输入新密码（至少 6 位）：');
+        if (!newPw || newPw.length < 6) { setStatus('新密码至少 6 位。', true); return; }
+        const userId = state.config.user_id || document.getElementById('sidebarUserId')?.textContent || '';
+        post('/v1/auth/change-password', {
+          tenant_id: state.config.tenant_id,
+          user_id: userId,
+          old_password: oldPw,
+          new_password: newPw,
+        }).then((resp) => {
+          if (resp.changed) {
+            setStatus('密码已修改成功。');
+          } else {
+            setStatus(`密码修改失败：${resp.reason || resp.status}`, true);
+          }
+        }).catch((e) => setStatus(`密码修改请求失败：${e.message}`, true));
+      });
+      document.getElementById('projectSwitcherBtn')?.addEventListener('click', (event) => { event.stopPropagation(); toggleProjectMenu(); });
+      document.getElementById('themeBtn')?.addEventListener('click', toggleTheme);
+      document.getElementById('reloadBootstrapBtn')?.addEventListener('click', reloadBootstrap);
+      document.getElementById('dashIncludeProject')?.addEventListener('change', toggleDashboardGroup);
+      document.getElementById('loadDashboardBtn')?.addEventListener('click', loadDashboard);
+      document.getElementById('composerToggle')?.addEventListener('click', toggleComposer);
+      document.getElementById('createVisibility')?.addEventListener('change', toggleCreateGroupSelect);
+      document.getElementById('saveMemoryBtn')?.addEventListener('click', () => createMemory(true));
+      document.getElementById('searchIncludeProject')?.addEventListener('change', toggleSearchGroup);
+      document.getElementById('searchMemoriesBtn')?.addEventListener('click', searchMemories);
+      document.getElementById('loadMyMemoriesBtn')?.addEventListener('click', loadMyMemories);
+      ['myProjectFilter', 'myUpdatedDays', 'myUsedDays', 'mySortBy', 'myIncludeGroup', 'myIncludeShared'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', loadMyMemories);
+      });
+      document.getElementById('myTitleSearch')?.addEventListener('input', debounce(filterMyMemories, 250));
+      document.getElementById('createShareBatchBtn')?.addEventListener('click', createShareBatch);
+      document.getElementById('loadSharesBtn')?.addEventListener('click', loadShares);
+      document.getElementById('loadProjectMemoryListBtn')?.addEventListener('click', loadProjectMemoryList);
+      document.getElementById('shareStatusFilterIncoming')?.addEventListener('change', loadShares);
+      document.getElementById('shareStatusFilterOutgoing')?.addEventListener('change', loadShares);
+      document.getElementById('shareMemoryFilter')?.addEventListener('input', () => fillMemoryOptions(document.getElementById('shareMemoryFilter').value));
+      document.getElementById('shareUserFilter')?.addEventListener('input', renderUserPicker);
+      document.getElementById('shareProjectFilter')?.addEventListener('input', renderProjectPicker);
+      document.getElementById('shareUserSelectAllBtn')?.addEventListener('click', selectAllShareUsers);
+      document.getElementById('shareUserClearBtn')?.addEventListener('click', clearShareUsers);
+      document.getElementById('shareProjectSelectAllBtn')?.addEventListener('click', selectAllShareProjects);
+      document.getElementById('shareProjectClearBtn')?.addEventListener('click', clearShareProjects);
+      document.getElementById('openComposerBtn')?.addEventListener('click', () => {
+        switchTab('my');
+        openComposer();
+        document.getElementById('composerCard')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      });
+      document.getElementById('goMyMemoriesBtn')?.addEventListener('click', () => switchTab('my'));
+      document.getElementById('goShareTabBtn')?.addEventListener('click', () => {
+        switchTab('share');
+        document.getElementById('shareTableIncoming')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      });
+      document.getElementById('chipShareCount')?.addEventListener('click', () => {
+        switchTab('share');
+        document.getElementById('shareTableIncoming')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      });
+      document.getElementById('chipProjectCount')?.addEventListener('click', () => {
+        switchTab('projects');
+        document.getElementById('projectTable')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      });
+      document.getElementById('projectMemoryFilter')?.addEventListener('input', debounce(loadProjectMemoryList, 300));
+      document.getElementById('projectScopeFilter')?.addEventListener('change', loadProjectMemoryList);
+      document.getElementById('toggleProjectJoinBtn')?.addEventListener('click', () => {
+        document.getElementById('projectJoinRow')?.classList.toggle('hidden');
+        document.getElementById('projectCreateRow')?.classList.add('hidden');
+      });
+      document.getElementById('toggleProjectCreateBtn')?.addEventListener('click', () => {
+        document.getElementById('projectCreateRow')?.classList.toggle('hidden');
+        document.getElementById('projectJoinRow')?.classList.add('hidden');
+      });
+      document.getElementById('cancelJoinProjectBtn')?.addEventListener('click', () => document.getElementById('projectJoinRow')?.classList.add('hidden'));
+      document.getElementById('confirmJoinProjectBtn')?.addEventListener('click', joinProject);
+      document.getElementById('confirmCreateProjectBtn')?.addEventListener('click', createProject);
+      document.getElementById('cancelCreateProjectBtn')?.addEventListener('click', () => {
+        document.getElementById('projectCreateRow')?.classList.add('hidden');
+      });
+      document.getElementById('closeProjectManagePanelBtn')?.addEventListener('click', () => {
+        document.getElementById('projectManagePanel')?.classList.add('hidden');
+      });
+      document.getElementById('addMemberBtn')?.addEventListener('click', addProjectMember);
+      document.getElementById('saveJoinModeBtn')?.addEventListener('click', async () => {
+        const panel = document.getElementById('projectManagePanel');
+        const projectId = panel?.dataset.projectId;
+        if (!projectId) return;
+        const joinMode = document.getElementById('projectJoinModeSelect')?.value;
+        try {
+          await post('/v1/project/settings/update', {
+            tenant_id: state.config.tenant_id,
+            project_id: projectId,
+            requester_user_id: state.config.user_id,
+            join_mode: joinMode,
+          });
+          setStatus(`加入方式已更新为：${joinMode === 'open' ? '开放加入' : '需要申请'}`);
+          await loadProjectJoinSettings(projectId);
+        } catch (e) {
+          setStatus(`保存失败：${e.message}`, true);
+        }
+      });
+      document.getElementById('searchQuery')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') searchMemories(); });
+      document.getElementById('projectMemoryFilter')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadProjectMemoryList(); });
+      document.addEventListener('keydown', handleShortcutKeys);
+      document.querySelectorAll('[data-my-view]').forEach((btn) => btn.addEventListener('click', () => switchMyView(btn.dataset.myView)));
+      document.getElementById('mySelectAll')?.addEventListener('change', toggleSelectAllMy);
+      document.getElementById('myBulkDeleteBtn')?.addEventListener('click', bulkDeleteOwnMemories);
+      document.getElementById('myBulkExportBtn')?.addEventListener('click', exportOwnMemories);
+      document.getElementById('myBulkClearBtn')?.addEventListener('click', clearOwnMemorySelection);
+      document.getElementById('mySaveEditBtn')?.addEventListener('click', saveMyMemoryEdit);
+      document.getElementById('myCancelEditBtn')?.addEventListener('click', clearMyMemoryEditor);
+    }
+
+    function updateTopStrip() {
+      document.getElementById('chipUser').textContent = `用户：${state.config.user_id || '-'}`;
+      document.getElementById('chipProjectCount').textContent = `项目数：${(state.projects || []).length}`;
+      document.getElementById('chipShareCount').textContent = `收到分享：${state.bootstrap?.incoming_share_count || 0}`;
+      const sidebarUser = document.getElementById('sidebarUserId');
+      if (sidebarUser) sidebarUser.textContent = state.config.user_id || '-';
+      const sidebarProject = document.getElementById('sidebarProjectId');
+      if (sidebarProject) sidebarProject.textContent = `项目: ${state.config.project_id || '-'}`;
+      const dashboardScope = document.getElementById('dashboardScopeHint');
+      if (dashboardScope) dashboardScope.textContent = `当前数据范围：项目 ${state.config.project_id || '-'}`;
+      const myScope = document.getElementById('myScopeHint');
+      if (myScope) myScope.textContent = `当前数据范围：项目 ${state.config.project_id || '-'}`;
+      renderProjectSwitcher();
+    }
+
+    async function verifyAndEnter(mode = 'login') {
+      const userId = document.getElementById('entryUserId').value.trim();
+      const password = document.getElementById('entryPassword').value;
+      if (!userId) {
+        setStatus('请先输入用户名。', true);
+        return;
+      }
+      if (!password || password.length < 6) {
+        setStatus('密码至少 6 位。', true);
+        return;
+      }
+
+      state.config.base = normalizeBase(document.getElementById('entryApiBase').value.trim() || window.location.origin);
+      state.config.apiKey = document.getElementById('entryApiKey')?.value.trim() || '';
+      state.config.tenant_id = document.getElementById('entryTenant').value.trim() || 'default';
+
+      try {
+        setStatus(mode === 'register' ? '正在注册用户…' : '正在登录用户...');
+        const path = mode === 'register' ? '/v1/auth/register' : '/v1/auth/login';
+        const resp = await fetch(state.config.base + path, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({tenant_id: state.config.tenant_id, user_id: userId, password}),
+        });
+        if (!resp.ok) throw new Error(`${resp.status} ${await resp.text()}`);
+        const data = await resp.json();
+        const ok = mode === 'register' ? data.registered : data.authenticated;
+        if (!ok) throw new Error(data.reason || data.status || '认证失败');
+
+        state.authSession = {sessionToken: data.session_token, userId: userId};
+        saveUserSession(data.session_token, userId);
+        state.config.user_id = userId;
+        const preferredProject = loadLastProject() || state.uiConfig.default_project_id || null;
+        await loadBootstrapData(preferredProject);
+
+        document.getElementById('entryView').classList.add('hidden');
+        document.getElementById('appView').classList.remove('hidden');
+
+        initTheme();
+        await loadDashboard();
+        await loadMyMemories();
+        await loadShares();
+        setStatus(mode === 'register' ? '注册成功，已进入主页面。' : '登录成功，已进入主页面。');
+      } catch (e) {
+        setStatus(`${mode === 'register' ? '注册' : '登录'}失败：${e.message}`, true);
+      }
+    }
+
+    async function loadBootstrapData(preferredProject = null) {
+      // 清除旧版 localStorage 脏数据（不再使用 known-projects 合并逻辑）
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('memory-known-projects');
+
+      const data = await post('/v1/user/bootstrap', {
+        tenant_id: state.config.tenant_id,
+        user_id: state.config.user_id,
+        preferred_project_id: preferredProject || state.config.project_id || null,
+      });
+
+      state.bootstrap = data;
+      state.projectRoles = data.project_roles || {};
+      state.pendingJoinRequests = data.pending_join_requests || {};
+      state.projects = (data.project_ids || []).map((projectId) => {
+        const role = state.projectRoles[projectId] || 'pending';
+        return {project_id: projectId, name: projectId, role};
+      });
+      state.userOptions = (data.user_options || []).filter((u) => u && u !== state.config.user_id);
+      state.config.project_id = data.selected_project_id;
+      saveLastProject(data.selected_project_id);
+
+      refreshProjectSelects();
+      updateTopStrip();
+    }
+
+    async function logout() {
+      try {
+        const token = state.authSession.sessionToken || loadUserSession().sessionToken;
+        if (token) {
+          await fetch(state.config.base + '/v1/auth/logout', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({tenant_id: state.config.tenant_id, session_token: token}),
+          });
+        }
+      } catch {}
+      clearUserSession();
+      window.location.reload();
+    }
+
+    async function reloadBootstrap() {
+      try {
+        await loadBootstrapData(state.config.project_id);
+        await loadDashboard();
+        await loadMyMemories();
+        await loadShares();
+        setStatus('数据已刷新。');
+      } catch (e) {
+        setStatus(`刷新失败：${e.message}`, true);
+      }
+    }
+
+    function normalizeProjects(projects) {
+      return [{project_id: '', name: '全部项目'}].concat(projects || []);
+    }
+
+    function refreshProjectSelects() {
+      const projects = normalizeProjects(state.projects).map((project) => ({value: project.project_id, label: project.name || '全部项目'}));
+      fillSelect('searchProject', projects, 'value', 'label');
+      fillSelect('myProjectFilter', projects, 'value', 'label');
+      fillSelect('createProjectId', projects, 'value', 'label');
+
+
+      renderProjectTable();
+      renderUserPicker();
+      renderProjectPicker();
+      toggleCreateGroupSelect();
+      updateTopStrip();
+    }
+
+    function toggleCreateGroupSelect() {
+      const visibility = document.getElementById('createVisibility').value;
+      const hint = document.getElementById('createProjectHint');
+      const row = document.getElementById('createProjectRow');
+      const select = document.getElementById('createProjectId');
+      if (hint) hint.textContent = `当前项目：${state.config.project_id || '-'}`;
+      if (row) row.classList.toggle('hidden', visibility !== 'group');
+      if (select) select.disabled = visibility !== 'group';
+    }
+
+    function renderUserPicker() {
+      const box = document.getElementById('shareUserList');
+      if (!box) return;
+      const filter = (document.getElementById('shareUserFilter').value || '').trim().toLowerCase();
+      box.innerHTML = '';
+
+      const users = (state.userOptions || []).filter((u) => !filter || u.toLowerCase().includes(filter));
+      users.forEach((userId) => {
+        const row = document.createElement('label');
+        row.className = 'picker-item';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.dataset.shareUser = userId;
+        input.checked = state.selectedShareUsers.has(userId);
+        input.addEventListener('change', () => toggleShareUser(userId));
+        row.appendChild(input);
+        row.appendChild(document.createTextNode(` ${userId}`));
+        box.appendChild(row);
+      });
+
+      document.getElementById('shareUserCount').textContent = `已选 ${state.selectedShareUsers.size} 人`;
+      if (!users.length) {
+        box.innerHTML = '<div class="muted" style="padding:6px;">没有匹配的用户</div>';
+      }
+    }
+
+    function renderProjectPicker() {
+      const box = document.getElementById('shareProjectList');
+      if (!box) return;
+      const filter = (document.getElementById('shareProjectFilter').value || '').trim().toLowerCase();
+      box.innerHTML = '';
+
+      const projects = (state.projects || []).filter((project) => {
+        const key = `${project.name || ''} ${project.project_id || ''}`.toLowerCase();
+        return !filter || key.includes(filter);
+      });
+
+      projects.forEach((project) => {
+        const row = document.createElement('label');
+        row.className = 'picker-item';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.dataset.shareProject = project.project_id;
+        input.checked = state.selectedShareProjects.has(project.project_id);
+        input.addEventListener('change', () => toggleShareProject(project.project_id));
+        row.appendChild(input);
+        row.appendChild(document.createTextNode(` ${project.name || ''}`));
+        box.appendChild(row);
+      });
+
+      document.getElementById('shareProjectCount').textContent = `已选 ${state.selectedShareProjects.size} 项`;
+      if (!projects.length) {
+        box.innerHTML = '<div class="muted" style="padding:6px;">没有匹配的项目</div>';
+      }
+    }
+
+    function toggleShareUser(userId) {
+      if (state.selectedShareUsers.has(userId)) state.selectedShareUsers.delete(userId);
+      else state.selectedShareUsers.add(userId);
+      document.getElementById('shareUserCount').textContent = `已选 ${state.selectedShareUsers.size} 人`;
+    }
+
+    function selectAllShareUsers() {
+      (state.userOptions || []).forEach((userId) => state.selectedShareUsers.add(userId));
+      renderUserPicker();
+    }
+
+    function clearShareUsers() {
+      state.selectedShareUsers.clear();
+      renderUserPicker();
+    }
+
+    function toggleShareProject(projectId) {
+      if (state.selectedShareProjects.has(projectId)) state.selectedShareProjects.delete(projectId);
+      else state.selectedShareProjects.add(projectId);
+      document.getElementById('shareProjectCount').textContent = `已选 ${state.selectedShareProjects.size} 项`;
+    }
+
+    function selectAllShareProjects() {
+      (state.projects || []).forEach((project) => state.selectedShareProjects.add(project.project_id));
+      renderProjectPicker();
+    }
+
+    function clearShareProjects() {
+      state.selectedShareProjects.clear();
+      renderProjectPicker();
+    }
+
+    function renderProjectTable() {
+      const box = document.getElementById('projectTable');
+      if (!box) return;
+      box.innerHTML = '';
+      (state.projects || []).forEach((project) => {
+        const chip = document.createElement('div');
+        chip.className = 'chip ghost';
+        const roleLabel = project.role === 'admin' ? '管理员' : project.role === 'member' ? '成员' : '待加入';
+        const activeLabel = project.project_id === state.config.project_id ? ' · 活跃' : '';
+        const pendingCount = (state.pendingJoinRequests || {})[project.project_id] || 0;
+        const badgeHtml = pendingCount > 0 ? ` <span style="background:#e53e3e;color:#fff;border-radius:10px;padding:1px 6px;font-size:0.75em;">${pendingCount}</span>` : '';
+        chip.innerHTML = `${escHtml(project.name)} · ${roleLabel}${activeLabel}${badgeHtml}`;
+        if (project.role === 'admin') {
+          const manageBtn = document.createElement('button');
+          manageBtn.type = 'button';
+          manageBtn.className = 'ghost btn-xs';
+          manageBtn.textContent = '管理';
+          manageBtn.addEventListener('click', () => openProjectManagePanel(project.project_id));
+          chip.appendChild(manageBtn);
+          const leaveAdminBtn = document.createElement('button');
+          leaveAdminBtn.type = 'button';
+          leaveAdminBtn.className = 'ghost btn-xs';
+          leaveAdminBtn.textContent = '退出';
+          leaveAdminBtn.title = '退出项目（如为唯一管理员则无法退出）';
+          leaveAdminBtn.addEventListener('click', () => leaveProject(project.project_id));
+          chip.appendChild(leaveAdminBtn);
+        }
+        if (project.role === 'member') {
+          const leaveBtn = document.createElement('button');
+          leaveBtn.type = 'button';
+          leaveBtn.className = 'ghost btn-xs';
+          leaveBtn.textContent = '退出';
+          leaveBtn.addEventListener('click', () => leaveProject(project.project_id));
+          chip.appendChild(leaveBtn);
+        }
+        if (project.role === 'pending') {
+          const joinBtn = document.createElement('button');
+          joinBtn.type = 'button';
+          joinBtn.className = 'btn-xs';
+          joinBtn.textContent = '申请加入';
+          joinBtn.addEventListener('click', async () => {
+            try {
+              const resp = await post('/v1/project/join/request', {
+                tenant_id: state.config.tenant_id,
+                project_id: project.project_id,
+                user_id: state.config.user_id,
+              });
+              if (resp.status === 'auto_approved') {
+                await loadBootstrapData(project.project_id);
+                setStatus(`已成功加入项目 ${project.project_id}`);
+              } else if (resp.status === 'pending') {
+                setStatus(`申请已提交，等待管理员审批`);
+              } else if (resp.status === 'already_member') {
+                setStatus(`你已是该项目成员`);
+                await loadBootstrapData(state.config.project_id);
+              } else {
+                setStatus(`申请失败：${resp.reason || resp.status}`, true);
+              }
+            } catch (e) {
+              setStatus(`申请失败：${e.message}`, true);
+            }
+          });
+          chip.appendChild(joinBtn);
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'ghost btn-xs';
+          removeBtn.textContent = '✕';
+          removeBtn.addEventListener('click', () => { loadBootstrapData(state.config.project_id); });
+          chip.appendChild(removeBtn);
+        }
+        box.appendChild(chip);
+      });
+      if (!box.children.length) box.innerHTML = '<div class="muted">暂无项目</div>';
+    }
+
+    async function joinProject() {
+      const projectId = document.getElementById('newProjectInput')?.value.trim();
+      if (!projectId) { setStatus('请输入项目 ID', true); return; }
+      try {
+        const resp = await post('/v1/project/join/request', {
+          tenant_id: state.config.tenant_id,
+          project_id: projectId,
+          user_id: state.config.user_id,
+        });
+        document.getElementById('projectJoinRow')?.classList.add('hidden');
+        if (document.getElementById('newProjectInput')) document.getElementById('newProjectInput').value = '';
+        if (resp.status === 'auto_approved') {
+          await loadBootstrapData(projectId);
+          setStatus(`已成功加入项目 ${projectId}`);
+        } else if (resp.status === 'pending') {
+          setStatus(`申请已提交，等待管理员审批`);
+        } else if (resp.status === 'already_member') {
+          await loadBootstrapData(projectId);
+          setStatus(`你已是项目 ${projectId} 的成员`);
+        } else {
+          setStatus(`加入失败：${resp.reason || resp.status}`, true);
+        }
+      } catch (e) {
+        setStatus(`加入项目失败：${e.message}`, true);
+      }
+    }
+
+    async function createProject() {
+      const projectId = document.getElementById('createProjectIdInput')?.value.trim();
+      if (!projectId) { setStatus('请输入项目 ID', true); return; }
+      try {
+        const resp = await post('/v1/project/create', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: projectId,
+        });
+        if (resp.created) {
+          await loadBootstrapData(projectId);
+          document.getElementById('projectCreateRow')?.classList.add('hidden');
+          if (document.getElementById('createProjectIdInput')) document.getElementById('createProjectIdInput').value = '';
+          setStatus(`项目 ${projectId} 创建成功，你已成为管理员。`);
+        } else if (resp.reason === 'already a member') {
+          setStatus(`你已是项目 ${projectId} 的成员。`);
+        } else {
+          setStatus(`创建项目失败：${resp.reason || '项目 ID 已被占用'}`, true);
+        }
+      } catch (e) {
+        setStatus(`创建项目失败：${e.message}`, true);
+      }
+    }
+
+    async function leaveProject(projectId) {
+      if (!window.confirm(`确认退出项目 ${projectId}？退出后需重新申请加入。`)) return;
+      try {
+        const resp = await post('/v1/project/leave', {
+          tenant_id: state.config.tenant_id,
+          project_id: projectId,
+          user_id: state.config.user_id,
+        });
+        if (resp.left) {
+          if (state.config.project_id === projectId) {
+            const remaining = (state.projects || []).filter(p => p.project_id !== projectId && p.role !== 'pending');
+            state.config.project_id = remaining.length ? remaining[0].project_id : state.uiConfig.default_project_id || 'p1';
+            saveLastProject(state.config.project_id);
+          }
+          await loadBootstrapData(state.config.project_id);
+          setStatus(`已退出项目 ${projectId}`);
+        } else {
+          setStatus(`退出失败：${resp.reason || resp.status}`, true);
+        }
+      } catch (e) {
+        setStatus(`退出项目失败：${e.message}`, true);
+      }
+    }
+
+    async function openProjectManagePanel(projectId) {
+      const panel = document.getElementById('projectManagePanel');
+      const label = document.getElementById('managePanelProjectId');
+      if (!panel || !label) return;
+      label.textContent = projectId;
+      panel.classList.remove('hidden');
+      panel.dataset.projectId = projectId;
+      await refreshProjectMembers(projectId);
+      await loadProjectJoinSettings(projectId);
+      await loadProjectJoinRequests(projectId);
+    }
+
+    async function loadProjectJoinSettings(projectId) {
+      try {
+        const data = await post('/v1/project/settings/get', {
+          tenant_id: state.config.tenant_id,
+          project_id: projectId,
+          user_id: state.config.user_id,
+        });
+        const select = document.getElementById('projectJoinModeSelect');
+        if (select) select.value = data.join_mode || 'apply';
+        const countLabel = document.getElementById('pendingRequestCountLabel');
+        if (countLabel) countLabel.textContent = data.pending_request_count > 0 ? `（${data.pending_request_count} 条待审）` : '';
+      } catch (e) {
+        // non-admin: ignore 403
+      }
+    }
+
+    async function loadProjectJoinRequests(projectId) {
+      const listEl = document.getElementById('joinRequestsList');
+      if (!listEl) return;
+      try {
+        const data = await post('/v1/project/join/list', {
+          tenant_id: state.config.tenant_id,
+          project_id: projectId,
+          requester_user_id: state.config.user_id,
+          status: 'pending',
+        });
+        listEl.innerHTML = '';
+        const items = data.items || [];
+        if (!items.length) {
+          listEl.innerHTML = '<div class="muted">暂无待审申请</div>';
+          return;
+        }
+        items.forEach((req) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap;';
+          row.innerHTML = `<span style="flex:1;">${escHtml(req.user_id)}</span><span class="muted" style="font-size:0.8em;">${escHtml(new Date(req.created_at).toLocaleString())}</span>${req.message ? `<span class="muted" style="font-size:0.8em;">${escHtml(req.message)}</span>` : ''}`;
+          const approveBtn = document.createElement('button');
+          approveBtn.type = 'button';
+          approveBtn.className = 'btn-xs';
+          approveBtn.textContent = '同意';
+          approveBtn.addEventListener('click', async () => {
+            try {
+              await post('/v1/project/join/review', {
+                tenant_id: state.config.tenant_id,
+                project_id: projectId,
+                requester_user_id: state.config.user_id,
+                request_id: req.request_id,
+                action: 'approve',
+              });
+              setStatus(`已同意 ${req.user_id} 加入`);
+              await refreshProjectMembers(projectId);
+              await loadProjectJoinRequests(projectId);
+              await loadBootstrapData(state.config.project_id);
+            } catch (e) {
+              setStatus(`操作失败：${e.message}`, true);
+            }
+          });
+          const rejectBtn = document.createElement('button');
+          rejectBtn.type = 'button';
+          rejectBtn.className = 'ghost btn-xs';
+          rejectBtn.textContent = '拒绝';
+          rejectBtn.addEventListener('click', async () => {
+            try {
+              await post('/v1/project/join/review', {
+                tenant_id: state.config.tenant_id,
+                project_id: projectId,
+                requester_user_id: state.config.user_id,
+                request_id: req.request_id,
+                action: 'reject',
+              });
+              setStatus(`已拒绝 ${req.user_id} 的申请`);
+              await loadProjectJoinRequests(projectId);
+              await loadBootstrapData(state.config.project_id);
+            } catch (e) {
+              setStatus(`操作失败：${e.message}`, true);
+            }
+          });
+          row.appendChild(approveBtn);
+          row.appendChild(rejectBtn);
+          listEl.appendChild(row);
+        });
+      } catch (e) {
+        // non-admin: don't show error
+        listEl.innerHTML = '';
+      }
+    }
+
+    async function refreshProjectMembers(projectId) {
+      const listEl = document.getElementById('projectMemberList');
+      if (!listEl) return;
+      try {
+        const data = await post('/v1/project/member/list', {
+          tenant_id: state.config.tenant_id,
+          project_id: projectId,
+          requester_user_id: state.config.user_id,
+        });
+        listEl.innerHTML = '';
+        (data.members || []).forEach((m) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;';
+          const roleLabel = m.role === 'admin' ? '管理员' : '成员';
+          row.innerHTML = `<span style="flex:1;">${escHtml(m.user_id)}</span><span class="chip ghost" style="font-size:0.8em;">${roleLabel}</span>`;
+          if (m.user_id !== state.config.user_id) {
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'ghost btn-xs';
+            removeBtn.textContent = '移除';
+            removeBtn.addEventListener('click', async () => {
+              try {
+                await post('/v1/project/member/remove', {
+                  tenant_id: state.config.tenant_id,
+                  project_id: projectId,
+                  requester_user_id: state.config.user_id,
+                  user_id: m.user_id,
+                });
+                await refreshProjectMembers(projectId);
+                setStatus(`已移除成员 ${m.user_id}`);
+              } catch (e) {
+                setStatus(`移除失败：${e.message}`, true);
+              }
+            });
+            row.appendChild(removeBtn);
+          }
+          listEl.appendChild(row);
+        });
+        if (!listEl.children.length) listEl.innerHTML = '<div class="muted">暂无成员</div>';
+      } catch (e) {
+        listEl.innerHTML = `<div class="muted">加载失败：${e.message}</div>`;
+      }
+    }
+
+    async function addProjectMember() {
+      const panel = document.getElementById('projectManagePanel');
+      const projectId = panel?.dataset.projectId;
+      const userId = document.getElementById('addMemberUserId')?.value.trim();
+      const role = document.getElementById('addMemberRole')?.value || 'member';
+      if (!projectId || !userId) { setStatus('请填写用户 ID', true); return; }
+      try {
+        await post('/v1/project/member/add', {
+          tenant_id: state.config.tenant_id,
+          project_id: projectId,
+          requester_user_id: state.config.user_id,
+          user_id: userId,
+          role,
+        });
+        document.getElementById('addMemberUserId').value = '';
+        await refreshProjectMembers(projectId);
+        setStatus(`已添加成员 ${userId}`);
+      } catch (e) {
+        setStatus(`添加失败：${e.message}`, true);
+      }
+    }
+
+    function debounce(fn, delay = 300) {
+      let timer = null;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+      };
+    }
+
+    function handleShortcutKeys(event) {
+      const target = event.target;
+      const editing = target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+      const focusSearch = () => {
+        event.preventDefault();
+        switchTab('my');
+        setTimeout(() => document.getElementById('searchQuery')?.focus(), 100);
+      };
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        focusSearch();
+        return;
+      }
+      if (!editing && event.key === '/') {
+        focusSearch();
+      }
+    }
+
+    function fitCanvas(canvas) {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 24 || rect.height < 24) {
+        return null;
+      }
+      const width = Math.max(1, Math.floor(rect.width * ratio));
+      const height = Math.max(1, Math.floor(rect.height * ratio));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      return ctx;
+    }
+
+    function drawVisibilityDonut(memories) {
+      const canvas = document.getElementById('visDonutChart');
+      if (!canvas) return;
+      const ctx = fitCanvas(canvas);
+      if (!ctx) {
+        setTimeout(() => drawVisibilityDonut(memories), 80);
+        return;
+      }
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const counts = {
+        private: memories.filter((m) => m.visibility === 'private').length,
+        group: memories.filter((m) => m.visibility === 'group').length,
+        shared: memories.filter((m) => m.read_only || m.from_share_id).length,
+      };
+      const total = Math.max(1, counts.private + counts.group + counts.shared);
+      const parts = [
+        {label: '私有', value: counts.private, color: '#4b8fdb'},
+        {label: '项目', value: counts.group, color: '#16a085'},
+        {label: '只读', value: counts.shared, color: '#f39c6b'},
+      ];
+
+      let start = -Math.PI / 2;
+      const cx = w * 0.28;
+      const cy = h * 0.52;
+      const radius = Math.min(w, h) * 0.3;
+      const lineWidth = Math.max(14, radius * 0.38);
+
+      parts.forEach((part) => {
+        const angle = (part.value / total) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.strokeStyle = part.color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        ctx.arc(cx, cy, radius, start, start + angle);
+        ctx.stroke();
+        start += angle;
+      });
+
+      const style = getComputedStyle(document.body);
+      const inkColor = (style.getPropertyValue('--ink') || '').trim() || '#162437';
+      const mutedColor = (style.getPropertyValue('--muted') || '').trim() || '#5c7289';
+
+      ctx.fillStyle = inkColor;
+      ctx.font = '700 16px "Noto Sans SC"';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(total), cx, cy + 4);
+
+      ctx.textAlign = 'left';
+      ctx.font = '12px "Noto Sans SC"';
+      const legendX = w * 0.55;
+      let legendY = h * 0.32;
+      parts.forEach((part) => {
+        ctx.fillStyle = part.color;
+        ctx.fillRect(legendX, legendY - 8, 10, 10);
+        ctx.fillStyle = mutedColor;
+        ctx.fillText(`${part.label}: ${part.value}`, legendX + 16, legendY);
+        legendY += 24;
+      });
+
+      document.getElementById('visDonutNote').textContent = `私有 ${counts.private} / 项目 ${counts.group} / 只读 ${counts.shared}`;
+    }
+
+    function drawHeatBars(items) {
+      const canvas = document.getElementById('heatBarChart');
+      if (!canvas) return;
+      const ctx = fitCanvas(canvas);
+      if (!ctx) {
+        setTimeout(() => drawHeatBars(items), 80);
+        return;
+      }
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const data = (items || []).slice(0, 5);
+      if (!data.length) {
+        const mutedColor = (getComputedStyle(document.body).getPropertyValue('--muted') || '').trim() || '#5c7289';
+        ctx.fillStyle = mutedColor;
+        ctx.font = '13px "Noto Sans SC"';
+        ctx.fillText('暂无数据', 12, 24);
+        return;
+      }
+
+      const mutedColor = (getComputedStyle(document.body).getPropertyValue('--muted') || '').trim() || '#5c7289';
+      const maxVal = Math.max(1, ...data.map((i) => Number(i.heat_score || 0)));
+      const barWidth = (w - 30) / data.length;
+      data.forEach((item, index) => {
+        const value = Number(item.heat_score || 0);
+        const barHeight = ((h - 36) * value) / maxVal;
+        const x = 14 + index * barWidth;
+        const y = h - barHeight - 18;
+
+        const grad = ctx.createLinearGradient(0, y, 0, h);
+        grad.addColorStop(0, '#21a794');
+        grad.addColorStop(1, '#4b8fdb');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, Math.max(20, barWidth - 14), barHeight);
+
+        ctx.fillStyle = mutedColor;
+        ctx.font = '11px "Noto Sans SC"';
+        ctx.fillText(String(Math.round(value * 100) / 100), x, y - 4);
+
+        const name = (item.title || '').slice(0, 6) || '未命名';
+        ctx.fillText(name, x, h - 4);
+      });
+    }
+
+    async function fetchUserMemories({includeGroup, includeShared, projectIds = [], includeDeprecated = false}) {
+      const listResp = await post('/v1/memory/list/user', {
+        tenant_id: state.config.tenant_id,
+        user_id: state.config.user_id,
+        project_id: state.config.project_id,
+        project_ids: projectIds,
+        include_group_memories: includeGroup,
+        include_shared_memories: includeShared,
+        include_deprecated: includeDeprecated,
+      });
+      return listResp.items || [];
+    }
+
+    function fillMemoryOptions(keyword = '') {
+      const kw = (keyword || '').trim().toLowerCase();
+      const ownMemories = (state.memories || []).filter((m) => {
+        if (m.user_id !== state.config.user_id || m.read_only) return false;
+        if (kw && !((m.title || '').toLowerCase().includes(kw))) return false;
+        return true;
+      });
+      const options = [{value: '', label: '请选择要分享的经验'}].concat(
+        ownMemories.map((m) => ({value: m.memory_id, label: `${m.title}（${m.visibility}）`}))
+      );
+      fillSelect('shareMemorySelect', options, 'value', 'label');
+    }
+
+    function toggleDashboardGroup() {
+      state.dashboardIncludeGroup = document.getElementById('dashIncludeProject')?.checked === true;
+      loadDashboard();
+    }
+
+    function toggleSearchGroup() {
+      state.searchIncludeGroup = document.getElementById('searchIncludeProject')?.checked === true;
+    }
+
+    function refreshToggleLabels() {
+      const dashToggle = document.getElementById('dashIncludeProject');
+      if (dashToggle) dashToggle.checked = state.dashboardIncludeGroup;
+      const searchToggle = document.getElementById('searchIncludeProject');
+      if (searchToggle) searchToggle.checked = state.searchIncludeGroup;
+    }
+
+    function setKpi(id, val) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = val;
+      el.classList.remove('updated');
+      void el.offsetWidth;
+      el.classList.add('updated');
+    }
+
+    async function loadDashboard() {
+      try {
+        state.dashboardHotExpanded = false;
+        const includeGroup = state.dashboardIncludeGroup;
+        const includeShared = true;
+
+        state.memories = await fetchUserMemories({includeGroup, includeShared});
+        setKpi('kpiMemory', String(state.memories.length));
+        const ownCount = state.memories.filter((m) => m.user_id === state.config.user_id && !m.read_only).length;
+        setKpi('kpiOwn', String(ownCount));
+        setKpi('kpiExternal', String(Math.max(0, state.memories.length - ownCount)));
+        setKpi('kpiProject', state.config.project_id);
+
+        fillMemoryOptions();
+        drawVisibilityDonut(state.memories);
+
+        const insightResp = await post('/v1/memory/insights', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          project_ids: [],
+          top_n: 10,
+          include_group_memories: includeGroup,
+          include_shared_memories: includeShared,
+        });
+
+        const hotItems = insightResp.items || [];
+        state.dashboardHot = hotItems;
+        drawHeatBars(hotItems);
+
+        const tbody = document.querySelector('#dashboardHotTable tbody');
+        const renderHotTable = (expanded) => {
+          tbody.innerHTML = '';
+          const visible = expanded ? hotItems : hotItems.slice(0, 6);
+          visible.forEach((item) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${escHtml(item.title)}</td><td>${formatHeat(item.heat_score)}${heatBarHtml(item.heat_score)}</td><td>${escHtml(item.update_frequency_per_30d)}</td><td>${escHtml(new Date(item.updated_at).toLocaleString())}</td>`;
+            tbody.appendChild(tr);
+          });
+          if (!tbody.children.length) renderEmptyRow(tbody, 4);
+          const moreBtn = document.getElementById('dashHotMoreBtn');
+          if (moreBtn) moreBtn.style.display = hotItems.length > 6 && !expanded ? '' : 'none';
+        };
+        const moreBtn = document.getElementById('dashHotMoreBtn');
+        if (moreBtn) {
+          moreBtn.onclick = () => {
+            state.dashboardHotExpanded = true;
+            renderHotTable(true);
+          };
+        }
+        renderHotTable(state.dashboardHotExpanded);
+        setRefreshMark('Dashboard');
+      } catch (e) {
+        setStatus(`总览加载失败：${e.message}`, true);
+      }
+    }
+
+    async function createMemory(autoCommit) {
+      const btn = document.getElementById('saveMemoryBtn');
+      btn?.classList.add('loading');
+      try {
+        const title = (document.getElementById('createTitle')?.value || '').trim();
+        const solutions = (document.getElementById('createSolutions')?.value || '').trim();
+        const trouble_shooting = (document.getElementById('createTroubleShooting')?.value || '').trim();
+        const visibility = document.getElementById('createVisibility')?.value || 'private';
+        const project_id = visibility === 'group' ? (document.getElementById('createProjectId')?.value || state.config.project_id) : state.config.project_id;
+        if (!title) throw new Error('请填写标题');
+        const data = await post('/v1/memory/user/create', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id,
+          title,
+          solutions,
+          trouble_shooting,
+          visibility,
+        });
+        if (data?.created) {
+          document.getElementById('createTitle').value = '';
+          document.getElementById('createSolutions').value = '';
+          document.getElementById('createTroubleShooting').value = '';
+          document.getElementById('createResult').innerHTML = `<div style="color:var(--green);padding:8px;">✓ 经验「${escHtml(title)}」已保存</div>`;
+          await loadMyMemories();
+          await loadDashboard();
+        } else {
+          document.getElementById('createResult').innerHTML = `<div style="color:var(--red);padding:8px;">⚠ 保存失败：${escHtml(data?.reason || '未知错误')}</div>`;
+        }
+      } catch (e) {
+        document.getElementById('createResult').innerHTML = `<div style="color:var(--red);padding:8px;">⚠ ${escHtml(e.message)}</div>`;
+      } finally {
+        btn?.classList.remove('loading');
+      }
+    }
+
+    async function bookmarkMemory(memoryId, silent = false) {
+      try {
+        const resp = await post('/v1/memory/bookmark', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          memory_id: memoryId,
+        });
+        if (!silent) {
+          if (resp.bookmarked) {
+            setStatus(resp.reason === 'already_bookmarked' ? '该经验已在你的只读列表中。' : '已加入你的只读经验列表。');
+          } else {
+            setStatus(`加入失败：${resp.reason || resp.status}`, true);
+          }
+        }
+        await loadMyMemories();
+        await loadShares();
+      } catch (e) {
+        if (!silent) setStatus(`加入只读列表失败：${e.message}`, true);
+      }
+    }
+
+    async function searchMemories() {
+      try {
+        const query = document.getElementById('searchQuery').value.trim();
+        if (!query) throw new Error('请输入关键词');
+        const project = document.getElementById('searchProject').value;
+        const topK = Number(document.getElementById('searchTopK').value);
+
+        const data = await post('/v1/memory/retrieve', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          query,
+          project_ids: project ? [project] : [],
+          top_k: topK,
+          include_group_memories: state.searchIncludeGroup,
+          include_shared_memories: document.getElementById('searchIncludeShared').checked,
+        });
+        state.latestSearch = data.items || [];
+        renderSearchTable();
+        setStatus(`检索完成，共 ${state.latestSearch.length} 条`);
+      } catch (e) {
+        setStatus(`检索失败：${e.message}`, true);
+      }
+    }
+
+    function renderSearchTable() {
+      const tbody = document.querySelector('#searchTable tbody');
+      tbody.innerHTML = '';
+      state.latestSearch.forEach((item) => {
+        const tr = document.createElement('tr');
+
+        let actionHtml = '-';
+        if (item.owner_user_id === state.config.user_id) {
+          actionHtml = `${actionButtonHtml('有帮助', 'feedback', {memoryId: item.memory_id, useful: 'true'}, 'ghost')}
+            ${actionButtonHtml('没帮助', 'feedback', {memoryId: item.memory_id, useful: 'false'}, 'warn')}`;
+        } else if (item.from_share_id) {
+          actionHtml = actionButtonHtml('转为私有', 'acceptShare', {shareId: item.from_share_id});
+        } else if (item.visibility === 'group') {
+          actionHtml = actionButtonHtml('加入只读列表', 'bookmark', {memoryId: item.memory_id}, 'info');
+        }
+
+        tr.innerHTML = `
+          <td>
+            <div class="truncate" style="max-width:300px;">${escHtml(item.title)}</div>
+            ${item.solutions ? `<div class="muted" style="font-size:12px;margin-top:2px;">${escHtml(truncateText(item.solutions))}</div>` : ''}
+            ${item.trouble_shooting ? `<div class="muted" style="font-size:12px;margin-top:2px;">排查：${escHtml(truncateText(item.trouble_shooting))}</div>` : ''}
+          </td>
+          <td>${item.owner_user_id === state.config.user_id ? '自己' : (item.from_share_id ? '来自分享' : `用户 ${escHtml(item.owner_user_id)}`)}</td>
+          <td>${Number(item.score || 0).toFixed(3)}</td>
+          <td>${sourceChipHtml(item)} ${permissionChipHtml(item)}</td>
+          <td>${actionHtml}</td>
+        `;
+        bindActionButtons(tr);
+        tbody.appendChild(tr);
+      });
+      if (!tbody.children.length) renderEmptyRow(tbody, 5, '暂无检索结果');
+      const info = document.getElementById('searchTableInfo');
+      if (info) info.textContent = `共 ${state.latestSearch?.length ?? 0} 条`;
+    }
+
+    async function feedback(memoryId, useful) {
+      try {
+        await post('/v1/memory/feedback', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          memory_id: memoryId,
+          useful,
+          score: useful ? 5 : 2,
+        });
+        setStatus('反馈已提交');
+        await loadMyMemories();
+      } catch (e) {
+        setStatus(`反馈失败：${e.message}`, true);
+      }
+    }
+
+    async function deleteOwnMemory(memoryId, title) {
+      try {
+        if (!window.confirm(`确认删除「${title || '该经验'}」？删除后可在「已删除」子栏恢复。`)) return;
+        await post('/v1/memory/user/delete', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          memory_id: memoryId,
+        });
+        setStatus('经验已删除（可通过恢复上一版撤销）');
+        await loadDashboard();
+        await loadMyMemories();
+      } catch (e) {
+        setStatus(`删除失败：${e.message}`, true);
+      }
+    }
+
+    async function restoreOwnMemory(memoryId) {
+      try {
+        const resp = await post('/v1/memory/user/restore', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          memory_id: memoryId,
+        });
+        if (!resp.restored) {
+          setStatus(`恢复失败：${resp.reason || resp.status}`, true);
+          return;
+        }
+        setStatus('已恢复到上一条留档版本');
+        await loadDashboard();
+        await loadMyMemories();
+      } catch (e) {
+        setStatus(`恢复失败：${e.message}`, true);
+      }
+    }
+
+    function formatLastUse(item) {
+      if (!item.last_retrieve_at) return '未使用';
+      return new Date(item.last_retrieve_at).toLocaleString();
+    }
+
+    function withinDays(value, days) {
+      if (!days || days <= 0) return true;
+      const ts = toTimeSafe(value);
+      if (!ts) return false;
+      return (Date.now() - ts) / 86400000 <= days;
+    }
+
+    function usedFilter(item, mode) {
+      if (mode === 0) return true;
+      if (mode === -30) {
+        if (!item.last_retrieve_at) return true;
+        return (Date.now() - toTimeSafe(item.last_retrieve_at)) / 86400000 >= 30;
+      }
+      if (!item.last_retrieve_at) return false;
+      return withinDays(item.last_retrieve_at, mode);
+    }
+
+    function sortMemoryItems(items, mode) {
+      const arr = items.slice();
+      if (mode === 'updated_desc') {
+        arr.sort((a, b) => toTimeSafe(b.updated_at) - toTimeSafe(a.updated_at));
+        return arr;
+      }
+      if (mode === 'used_desc') {
+        arr.sort((a, b) => toTimeSafe(b.last_retrieve_at) - toTimeSafe(a.last_retrieve_at));
+        return arr;
+      }
+      arr.sort((a, b) => (Number(b.heat_score || 0) - Number(a.heat_score || 0)));
+      return arr;
+    }
+
+
+    function switchMyView(mode) {
+      state.myViewMode = mode;
+      document.querySelectorAll('[data-my-view]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.myView === mode);
+      });
+      state.selectedOwnMemoryIds.clear();
+      updateMyBulkBar();
+      filterMyMemories();
+    }
+
+    function updateMyBulkBar() {
+      const bar = document.getElementById('myBulkBar');
+      const count = document.getElementById('myBulkCount');
+      const size = state.selectedOwnMemoryIds.size;
+      if (bar) bar.classList.toggle('hidden', size === 0);
+      if (count) count.textContent = `已选 ${size} 条`;
+      const all = document.getElementById('mySelectAll');
+      if (all && state.visibleOwnItems) all.checked = !!state.visibleOwnItems.length && size === state.visibleOwnItems.length;
+    }
+
+    function clearOwnMemorySelection() {
+      state.selectedOwnMemoryIds.clear();
+      updateMyBulkBar();
+      renderMyMemoriesPage();
+    }
+
+    function toggleSelectAllMy() {
+      const checked = document.getElementById('mySelectAll')?.checked === true;
+      state.selectedOwnMemoryIds.clear();
+      if (checked && state.visibleOwnItems) state.visibleOwnItems.forEach((it) => state.selectedOwnMemoryIds.add(it.memory_id));
+      renderMyMemoriesPage();
+    }
+
+    function renderMyMemoriesRows(tbody, items) {
+      const ownSelectable = items.filter((it) => it.user_id === state.config.user_id && !it.read_only);
+      state.visibleOwnItems = ownSelectable;
+      items.forEach((it) => {
+        const tr = document.createElement('tr');
+        const canEdit = it.user_id === state.config.user_id && !it.read_only;
+        const checked = canEdit && state.selectedOwnMemoryIds.has(it.memory_id) ? 'checked' : '';
+        const sourceLabel = it.user_id === state.config.user_id && !it.read_only ? '自己' : (it.from_share_id ? '来自分享' : `用户 ${it.user_id}`);
+        let actionHtml = actionButtonHtml('查看详情', 'showDetail', {memoryId: it.memory_id}, 'ghost btn-xs');
+        if (canEdit) {
+          actionHtml += ` ${actionButtonHtml('编辑', 'editOwnMemory', {memoryId: it.memory_id}, 'btn-xs')}`;
+          actionHtml += ` ${it.status === 'deprecated' ? actionButtonHtml('恢复', 'restoreOwnMemory', {memoryId: it.memory_id}, 'ghost btn-xs') : actionButtonHtml('删除', 'deleteOwnMemory', {memoryId: it.memory_id, title: it.title || ''}, 'warn btn-xs')}`;
+        } else if (it.from_share_id) {
+          actionHtml += ` ${actionButtonHtml('克隆', 'acceptShare', {shareId: it.from_share_id}, 'btn-xs')}`;
+          if (it.status === 'active') actionHtml += ` ${actionButtonHtml('取消收藏', 'dismissShare', {shareId: it.from_share_id}, 'ghost btn-xs')}`;
+        }
+        tr.innerHTML = `
+          <td>${canEdit ? `<input type="checkbox" data-own-check="${escHtml(it.memory_id)}" ${checked} />` : ''}</td>
+          <td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
+          <td>${sourceLabel}<div>${sourceChipHtml(it)} ${permissionChipHtml(it)}</div></td>
+          <td class="muted" style="font-size:0.85em;">${escHtml(it.project_id || '-')}</td>
+          <td>${formatHeat(it.heat_score)}${heatBarHtml(it.heat_score)}</td>
+          <td>${escHtml(new Date(it.updated_at).toLocaleString())}</td>
+          <td>${actionHtml}</td>
+        `;
+        tr.querySelector('[data-own-check]')?.addEventListener('change', (event) => toggleOwnMemorySelection(it.memory_id, event.target.checked));
+        tr.querySelectorAll('[data-action="showDetail"]').forEach((btn) => btn.addEventListener('click', () => renderMyMemoryDetail(it)));
+        tr.querySelectorAll('[data-action="editOwnMemory"]').forEach((btn) => btn.addEventListener('click', () => { renderMyMemoryDetail(it); fillMyMemoryEditor(it); }));
+        bindActionButtons(tr);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderMyMemoriesPage() {
+      const items = state.myMemoriesFiltered || [];
+      const totalPages = Math.max(1, Math.ceil(items.length / MY_PAGE_SIZE));
+      const cur = Math.max(0, Math.min(state.myPage ?? 0, totalPages - 1));
+      state.myPage = cur;
+      const start = cur * MY_PAGE_SIZE;
+      const pageItems = items.slice(start, start + MY_PAGE_SIZE);
+      const tbody = document.querySelector('#myMemoryTable tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      const tableWrap = document.querySelector('#myMemoryTable')?.closest('.table-wrap');
+      if (tableWrap) {
+        tableWrap.classList.remove('anim-fade');
+        void tableWrap.offsetWidth;
+        tableWrap.classList.add('anim-fade');
+      }
+      renderMyMemoriesRows(tbody, pageItems);
+
+      if (!tbody.children.length) renderEmptyRow(tbody, 7, '暂无经验');
+      updateMyBulkBar();
+      const info = document.getElementById('myMemoryTableInfo');
+      if (info) info.textContent = `共 ${items.length} 条`;
+
+      const pg = document.getElementById('myMemoryPagination');
+      if (pg && totalPages > 1) {
+        pg.innerHTML = `
+          <button ${cur === 0 ? 'disabled' : ''} onclick="setMyPage(${cur - 1})">‹ 上一页</button>
+          <span>第 ${cur + 1} / ${totalPages} 页（共 ${items.length} 条）</span>
+          <button ${cur >= totalPages - 1 ? 'disabled' : ''} onclick="setMyPage(${cur + 1})">下一页 ›</button>
+        `;
+      } else if (pg) {
+        pg.innerHTML = '';
+      }
+    }
+
+    function setMyPage(n) {
+      state.myPage = n;
+      renderMyMemoriesPage();
+    }
+
+    function renderMyMemories(items) {
+      state.myMemoriesFiltered = items;
+      renderMyMemoriesPage();
+    }
+
+    function filterMyMemories() {
+      const titleKeyword = (document.getElementById('myTitleSearch')?.value || '').trim().toLowerCase();
+      let items = [...(state.myMemoryItems || [])];
+      if (titleKeyword) {
+        items = items.filter((it) => (it.title || '').toLowerCase().includes(titleKeyword));
+      }
+
+      const ownActive = items.filter((it) => it.user_id === state.config.user_id && !it.read_only && it.status !== 'deprecated');
+      const ownDeleted = items.filter((it) => it.user_id === state.config.user_id && !it.read_only && it.status === 'deprecated');
+      const readonlyItems = items.filter((it) => it.read_only || it.user_id !== state.config.user_id);
+      document.getElementById('myViewAll').textContent = `全部(${items.length})`;
+      document.getElementById('myViewOwn').textContent = `我创建的(${ownActive.length})`;
+      document.getElementById('myViewReadonly').textContent = `收到的分享(${readonlyItems.length})`;
+      document.getElementById('myViewDeleted').textContent = `已删除(${ownDeleted.length})`;
+
+      let visibleItems = items;
+      if (state.myViewMode === 'own') visibleItems = ownActive;
+      else if (state.myViewMode === 'readonly') visibleItems = readonlyItems;
+      else if (state.myViewMode === 'deleted') visibleItems = ownDeleted;
+
+      state.myPage = 0;
+      renderMyMemories(visibleItems);
+    }
+
+    function toggleOwnMemorySelection(memoryId, checked) {
+      if (checked) state.selectedOwnMemoryIds.add(memoryId);
+      else state.selectedOwnMemoryIds.delete(memoryId);
+      updateMyBulkBar();
+    }
+
+    function renderMyMemoryDetail(item) {
+      const box = document.getElementById('myDetailCard');
+      const panel = document.getElementById('myDetailEditPanel');
+      if (!box) return;
+      if (!item) {
+        box.innerHTML = '<div class="muted">请选择一条经验查看详情</div>';
+        if (panel) panel.classList.add('hidden');
+        return;
+      }
+      if (panel) panel.classList.remove('hidden');
+      const detailHtml = `
+        <b>${escHtml(item.title)}</b>
+        <div style="margin:4px 0;">${sourceChipHtml(item)} ${permissionChipHtml(item)}</div>
+        <div class="muted" style="font-size:12px;">热度 ${formatHeat(item.heat_score)} · 更新于 ${escHtml(new Date(item.updated_at).toLocaleString())}</div>
+        ${heatBarHtml(item.heat_score)}
+      `;
+      box.innerHTML = `${detailHtml}
+        ${item.solutions ? `<div style="margin-top:8px;"><strong>解决方案：</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 0">${escHtml(item.solutions)}</pre></div>` : ''}
+        ${item.trouble_shooting ? `<div style="margin-top:8px;"><strong>排查过程：</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 0">${escHtml(item.trouble_shooting)}</pre></div>` : ''}
+      `;
+    }
+
+    function fillMyMemoryEditor(item) {
+      state.currentMyMemory = item;
+      document.getElementById('myEditMemoryId').value = item?.memory_id || '';
+      document.getElementById('myEditTitle').value = item?.title || '';
+      document.getElementById('myEditVisibility').value = item?.visibility || 'private';
+      document.getElementById('myEditSolutions').value = item?.solutions || '';
+      document.getElementById('myEditTroubleShooting').value = item?.trouble_shooting || '';
+      const projectSelect = document.getElementById('myEditProjectSelect');
+      if (projectSelect && item) {
+        projectSelect.innerHTML = '';
+        (state.projects || []).filter((p) => p.project_id).forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.project_id;
+          opt.textContent = p.name || p.project_id;
+          if (p.project_id === item.project_id) opt.selected = true;
+          projectSelect.appendChild(opt);
+        });
+      }
+    }
+
+    function clearMyMemoryEditor() {
+      fillMyMemoryEditor(null);
+      renderMyMemoryDetail(null);
+    }
+
+    async function saveMyMemoryEdit() {
+      const memoryId = document.getElementById('myEditMemoryId').value;
+      if (!memoryId) {
+        setStatus('请先从列表选择一条自己的经验', true);
+        return;
+      }
+      const btn = document.getElementById('mySaveEditBtn');
+      btn?.classList.add('loading');
+      try {
+        const currentProjectId = state.currentMyMemory?.project_id || state.config.project_id;
+        const selectedProjectId = document.getElementById('myEditProjectSelect')?.value || null;
+        await post('/v1/memory/user/update', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: currentProjectId,
+          memory_id: memoryId,
+          title: document.getElementById('myEditTitle').value.trim() || null,
+          solutions: document.getElementById('myEditSolutions').value.trim() || null,
+          trouble_shooting: document.getElementById('myEditTroubleShooting').value.trim() || null,
+          visibility: document.getElementById('myEditVisibility').value || null,
+          new_project_id: selectedProjectId !== currentProjectId ? selectedProjectId : null,
+        });
+        setStatus('我的经验已更新');
+        clearMyMemoryEditor();
+        await loadDashboard();
+        await loadMyMemories();
+      } catch (e) {
+        setStatus(`更新失败：${e.message}`, true);
+      } finally {
+        btn?.classList.remove('loading');
+      }
+    }
+
+    async function bulkDeleteOwnMemories() {
+      const ids = Array.from(state.selectedOwnMemoryIds);
+      if (!ids.length) return;
+      if (!window.confirm(`确认删除已选的 ${ids.length} 条经验？可在「已删除」子栏恢复。`)) return;
+      for (const memoryId of ids) {
+        await post('/v1/memory/user/delete', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          memory_id: memoryId,
+        });
+      }
+      setStatus(`已删除 ${ids.length} 条经验`);
+      state.selectedOwnMemoryIds.clear();
+      await loadDashboard();
+      await loadMyMemories();
+    }
+
+    function exportOwnMemories() {
+      const selected = (state.visibleOwnItems || []).filter((item) => state.selectedOwnMemoryIds.has(item.memory_id));
+      const blob = new Blob([JSON.stringify(selected, null, 2)], {type: 'application/json'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'my-selected-memories.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function loadMyMemories() {
+      try {
+        const project = document.getElementById('myProjectFilter').value;
+        const includeGroup = document.getElementById('myIncludeGroup').checked;
+        const includeShared = document.getElementById('myIncludeShared').checked;
+        const updatedDays = Number(document.getElementById('myUpdatedDays').value);
+        const usedDays = Number(document.getElementById('myUsedDays').value);
+        const sortBy = document.getElementById('mySortBy').value;
+
+        let items = await fetchUserMemories({
+          includeGroup,
+          includeShared,
+          projectIds: project ? [project] : [],
+          includeDeprecated: true,
+        });
+
+        items = items.filter((it) => withinDays(it.updated_at, updatedDays) && usedFilter(it, usedDays));
+        items = sortMemoryItems(items, sortBy);
+        state.myMemoryItems = items;
+        filterMyMemories();
+        setRefreshMark('My');
+      } catch (e) {
+        setStatus(`经验列表加载失败：${e.message}`, true);
+      }
+    }
+
+    async function createShareBatch() {
+      const btn = document.getElementById('createShareBatchBtn');
+      btn?.classList.add('loading');
+      try {
+        const memoryId = document.getElementById('shareMemorySelect').value;
+        if (!memoryId) throw new Error('请先选择要分享的经验');
+
+        const users = Array.from(state.selectedShareUsers);
+        const projects = Array.from(state.selectedShareProjects);
+        if (!users.length && !projects.length) throw new Error('请至少选择一个目标用户或项目');
+
+        const tasks = [
+          ...users.map((toUser) => ({label: `用户 ${toUser}`, payload: {
+            tenant_id: state.config.tenant_id,
+            memory_id: memoryId,
+            from_user_id: state.config.user_id,
+            to_user_id: toUser,
+            to_project_id: null,
+            mode: 'readonly',
+          }})),
+          ...projects.map((toProject) => ({label: `项目 ${toProject}`, payload: {
+            tenant_id: state.config.tenant_id,
+            memory_id: memoryId,
+            from_user_id: state.config.user_id,
+            to_user_id: null,
+            to_project_id: toProject,
+            mode: 'readonly',
+          }})),
+        ];
+
+        const results = await Promise.all(tasks.map(async (task) => {
+          try {
+            await post('/v1/memory/share', task.payload);
+            return {ok: true, label: task.label};
+          } catch (e) {
+            return {ok: false, label: task.label, message: e.message};
+          }
+        }));
+
+        const ok = results.filter((item) => item.ok).length;
+        const failed = results.filter((item) => !item.ok).map((item) => `${item.label}: ${item.message}`);
+
+        if (failed.length) {
+          setStatus(`分享完成：成功 ${ok}，失败 ${failed.length}（可查看控制台）`, true);
+        } else {
+          setStatus(`分享创建成功，共 ${ok} 条`);
+        }
+
+        clearShareUsers();
+        clearShareProjects();
+        document.getElementById('shareMemorySelect').value = '';
+        await loadShares();
+      } catch (e) {
+        setStatus(`分享失败：${e.message}`, true);
+      } finally {
+        btn?.classList.remove('loading');
+      }
+    }
+
+    async function loadProjectMemoryList({markRefresh = true} = {}) {
+      try {
+        const keyword = (document.getElementById('projectMemoryFilter').value || '').trim().toLowerCase();
+        const scopeMode = document.getElementById('projectScopeFilter')?.value || 'current';
+        const scopeHint = document.getElementById('projectsScopeHint');
+        if (scopeHint) scopeHint.textContent = scopeMode === 'all' ? '当前查看：全部项目' : `当前查看：项目 ${state.config.project_id || '-'}`;
+        const items = await fetchUserMemories({
+          includeGroup: true,
+          includeShared: true,
+          projectIds: scopeMode === 'all' ? (state.projects || []).map((project) => project.project_id) : [],
+        });
+        const isProjectAdmin = (state.projectRoles || {})[state.config.project_id] === 'admin';
+        const makeActionHtml = (it) => {
+          let actionHtml = '-';
+          if (isProjectAdmin && it.status === 'active') {
+            actionHtml = actionButtonHtml('过期', 'projectAdminMemoryAction', {memoryId: it.memory_id, memoryAction: 'deprecate'}, 'warn btn-xs');
+          } else if (isProjectAdmin && it.status === 'deprecated') {
+            actionHtml = actionButtonHtml('恢复', 'projectAdminMemoryAction', {memoryId: it.memory_id, memoryAction: 'restore'}, 'btn-xs');
+          }
+          return actionHtml;
+        };
+
+        const groupItems = items.filter((it) => {
+          if (it.visibility !== 'group') return false;
+          if (!keyword) return true;
+          const haystack = `${it.title || ''} ${it.user_id || ''}`.toLowerCase();
+          return haystack.includes(keyword);
+        });
+        const groupTbody = document.querySelector('#groupMemoryTable tbody');
+        if (groupTbody) {
+          groupTbody.innerHTML = '';
+          groupItems.forEach((it) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
+              <td>${escHtml(it.user_id)}</td>
+              <td class="muted" style="font-size:0.85em;">${escHtml(it.project_id || '-')}</td>
+              <td>${formatHeat(it.heat_score)}${heatBarHtml(it.heat_score)}</td>
+              <td>${makeActionHtml(it)}</td>
+            `;
+            bindActionButtons(tr);
+            groupTbody.appendChild(tr);
+          });
+          if (!groupTbody.children.length) renderEmptyRow(groupTbody, 5, '暂无项目共享经验');
+        }
+        const groupCountEl = document.getElementById('groupMemoryCount');
+        if (groupCountEl) groupCountEl.textContent = `共 ${groupItems.length} 条`;
+
+        const sharedItems = items.filter((it) => {
+          if (!it.from_share_id || it.visibility === 'group') return false;
+          if (!keyword) return true;
+          const haystack = `${it.title || ''} ${it.user_id || ''}`.toLowerCase();
+          return haystack.includes(keyword);
+        });
+        const sharedTbody = document.querySelector('#sharedToProjectTable tbody');
+        if (sharedTbody) {
+          sharedTbody.innerHTML = '';
+          sharedItems.forEach((it) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
+              <td>${escHtml(it.user_id)}</td>
+              <td class="muted" style="font-size:0.85em;">${escHtml(it.project_id || '-')}</td>
+              <td>${formatHeat(it.heat_score)}${heatBarHtml(it.heat_score)}</td>
+              <td>${makeActionHtml(it)}</td>
+            `;
+            bindActionButtons(tr);
+            sharedTbody.appendChild(tr);
+          });
+          if (!sharedTbody.children.length) renderEmptyRow(sharedTbody, 5, '暂无分享至此项目的经验');
+        }
+        const sharedCountEl = document.getElementById('sharedMemoryCount');
+        if (sharedCountEl) sharedCountEl.textContent = `共 ${sharedItems.length} 条`;
+
+        if (markRefresh) setRefreshMark('Projects');
+      } catch (e) {
+        setStatus(`项目经验加载失败：${e.message}`, true);
+      }
+    }
+
+    async function loadShares() {
+      try {
+        const data = await post('/v1/memory/share/list', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+          limit: 200,
+        });
+
+        const myProjectIds = new Set((state.projects || []).map((project) => project.project_id));
+        const statusFilterIn = document.getElementById('shareStatusFilterIncoming')?.value || '';
+        const statusFilterOut = document.getElementById('shareStatusFilterOutgoing')?.value || '';
+        const tbodyIn = document.querySelector('#shareTableIncoming tbody');
+        const tbodyOut = document.querySelector('#shareTableOutgoing tbody');
+        tbodyIn.innerHTML = '';
+        tbodyOut.innerHTML = '';
+
+        const allRows = (data.items || []).map((it) => {
+          // Sender always outgoing; only non-sender shares are incoming.
+          const isSender = it.from_user_id === state.config.user_id;
+          const incoming = !isSender && (it.to_user_id === state.config.user_id || (it.to_project_id && myProjectIds.has(it.to_project_id)));
+          const consumedBySelf = incoming && it.status === 'accepted' && it.accepted_by_user_id === state.config.user_id;
+          return {it, incoming, consumedBySelf};
+        });
+
+        allRows.sort((a, b) => new Date(b.it.created_at || 0).getTime() - new Date(a.it.created_at || 0).getTime());
+
+        let incomingCount = 0;
+        let outgoingCount = 0;
+        const activeInRows = [];
+        const processedInRows = [];
+        const activeOutRows = [];
+        const processedOutRows = [];
+
+        allRows.forEach(({it, incoming, consumedBySelf}) => {
+          if (incoming) {
+            if (statusFilterIn && it.status !== statusFilterIn) return;
+            let actionHtml = '-';
+            if (it.status === 'active') {
+              actionHtml = `${actionButtonHtml('克隆为我的经验', 'acceptShare', {shareId: it.share_id}, 'btn-xs')}
+                ${actionButtonHtml('忽略', 'dismissShare', {shareId: it.share_id}, 'ghost btn-xs')}`;
+            } else if (it.status === 'dismissed') {
+              actionHtml = '<span class="muted">已忽略</span>';
+            } else if (it.status === 'accepted' && it.accepted_by_user_id !== state.config.user_id) {
+              actionHtml = actionButtonHtml('克隆为我的经验', 'acceptShare', {shareId: it.share_id}, 'btn-xs');
+            } else if (consumedBySelf) {
+              actionHtml = '<span class="muted">你已接受</span>';
+            }
+            const from = it.from_user_id ? `用户: ${it.from_user_id}` : '-';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${escHtml(it.title || it.memory_id)}</td>
+              <td>${escHtml(from)}</td>
+              <td>${shareStatusChipHtml(it.status)}</td>
+              <td>${escHtml(it.created_at ? new Date(it.created_at).toLocaleString() : '-')}</td>
+              <td>${actionHtml}</td>
+            `;
+            bindActionButtons(tr);
+            if (it.status === 'active') activeInRows.push(tr);
+            else processedInRows.push(tr);
+            incomingCount += 1;
+          } else {
+            if (statusFilterOut && it.status !== statusFilterOut) return;
+            let actionHtml = '-';
+            if (it.status === 'active') {
+              actionHtml = actionButtonHtml('撤回', 'revokeShare', {shareId: it.share_id}, 'warn btn-xs');
+            } else if (it.status === 'accepted') {
+              actionHtml = '<span class="muted">已接受</span>';
+            } else if (it.status === 'revoked') {
+              actionHtml = '<span class="muted">已撤回</span>';
+            }
+            const target = it.to_user_id ? `用户: ${it.to_user_id}` : `项目: ${it.to_project_id || '-'}`;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${escHtml(it.title || it.memory_id)}</td>
+              <td>${escHtml(target)}</td>
+              <td>${shareStatusChipHtml(it.status)}</td>
+              <td>${escHtml(it.created_at ? new Date(it.created_at).toLocaleString() : '-')}</td>
+              <td>${actionHtml}</td>
+            `;
+            bindActionButtons(tr);
+            if (it.status === 'active') activeOutRows.push(tr);
+            else processedOutRows.push(tr);
+            outgoingCount += 1;
+          }
+        });
+
+        activeInRows.forEach((tr) => tbodyIn.appendChild(tr));
+        if (processedInRows.length) {
+          const toggleTr = document.createElement('tr');
+          toggleTr.className = 'share-processed-toggle';
+          toggleTr.innerHTML = `<td colspan="5" style="padding:4px 8px;"><button style="all:unset;cursor:pointer;color:var(--muted);font-size:0.85em;" data-expanded="false">▶ 已处理 ${processedInRows.length} 条，点击展开</button></td>`;
+          const btn = toggleTr.querySelector('button');
+          btn.addEventListener('click', () => {
+            const expanded = btn.dataset.expanded === 'true';
+            btn.dataset.expanded = String(!expanded);
+            btn.textContent = expanded ? `▶ 已处理 ${processedInRows.length} 条，点击展开` : `▼ 已处理 ${processedInRows.length} 条，点击收起`;
+            processedInRows.forEach((r) => r.classList.toggle('hidden', expanded));
+          });
+          tbodyIn.appendChild(toggleTr);
+          processedInRows.forEach((tr) => {
+            tr.classList.add('hidden');
+            tbodyIn.appendChild(tr);
+          });
+        }
+
+        activeOutRows.forEach((tr) => tbodyOut.appendChild(tr));
+        if (processedOutRows.length) {
+          const toggleTrOut = document.createElement('tr');
+          toggleTrOut.className = 'share-processed-toggle';
+          toggleTrOut.innerHTML = `<td colspan="5" style="padding:4px 8px;"><button style="all:unset;cursor:pointer;color:var(--muted);font-size:0.85em;" data-expanded="false">▶ 已处理 ${processedOutRows.length} 条，点击展开</button></td>`;
+          const btnOut = toggleTrOut.querySelector('button');
+          btnOut.addEventListener('click', () => {
+            const expanded = btnOut.dataset.expanded === 'true';
+            btnOut.dataset.expanded = String(!expanded);
+            btnOut.textContent = expanded ? `▶ 已处理 ${processedOutRows.length} 条，点击展开` : `▼ 已处理 ${processedOutRows.length} 条，点击收起`;
+            processedOutRows.forEach((r) => r.classList.toggle('hidden', expanded));
+          });
+          tbodyOut.appendChild(toggleTrOut);
+          processedOutRows.forEach((tr) => {
+            tr.classList.add('hidden');
+            tbodyOut.appendChild(tr);
+          });
+        }
+        if (!tbodyIn.children.length) renderEmptyRow(tbodyIn, 5, '暂无收到的分享');
+        if (!tbodyOut.children.length) renderEmptyRow(tbodyOut, 5, '暂无发出的分享');
+        const infoIn = document.getElementById('shareTableIncomingInfo');
+        if (infoIn) infoIn.textContent = `收到 ${incomingCount} 条`;
+        const infoOut = document.getElementById('shareTableOutgoingInfo');
+        if (infoOut) infoOut.textContent = `发出 ${outgoingCount} 条`;
+        setRefreshMark('Share');
+
+        await loadProjectMemoryList({markRefresh: false});
+      } catch (e) {
+        setStatus(`分享列表加载失败：${e.message}`, true);
+      }
+    }
+
+    async function acceptShare(shareId) {
+      try {
+        if (!window.confirm('确认将这条分享转为私有经验吗？')) return;
+        await post('/v1/memory/share/accept', {
+          tenant_id: state.config.tenant_id,
+          share_id: shareId,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+        });
+        setStatus('分享已转为你的私有经验');
+        await loadMyMemories();
+        await loadShares();
+      } catch (e) {
+        setStatus(`接收失败：${e.message}`, true);
+      }
+    }
+
+    async function dismissShare(shareId) {
+      try {
+        await post('/v1/memory/share/dismiss', {
+          tenant_id: state.config.tenant_id,
+          share_id: shareId,
+          user_id: state.config.user_id,
+          project_id: state.config.project_id,
+        });
+        setStatus('分享已忽略');
+        await loadShares();
+      } catch (e) {
+        setStatus(`忽略失败：${e.message}`, true);
+      }
+    }
+
+    async function revokeShare(shareId) {
+      try {
+        await post('/v1/memory/share/revoke', {
+          tenant_id: state.config.tenant_id,
+          share_id: shareId,
+          requester_user_id: state.config.user_id,
+        });
+        setStatus('分享已撤回');
+        await loadShares();
+      } catch (e) {
+        setStatus(`撤回失败：${e.message}`, true);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('appView').classList.contains('hidden')) {
+        drawVisibilityDonut(state.memories || []);
+        drawHeatBars(state.dashboardHot || []);
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      bindStaticUi();
+      await loadUiConfig();
+      refreshToggleLabels();
+      await tryRestoreUserSession();
+    });
+  </script>
+</body>
+</html>

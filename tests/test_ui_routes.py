@@ -9,6 +9,9 @@ def test_ui_pages_available() -> None:
         assert user_resp.status_code == 200
         assert 'text/html' in user_resp.headers.get('content-type', '')
         assert '登录并进入' in user_resp.text
+        assert 'id="chipToken"' in user_resp.text
+        assert 'id="copySessionTokenBtn"' in user_resp.text
+        assert 'id="sidebarTokenHint"' in user_resp.text
 
         admin_resp = client.get('/ui/admin')
         assert admin_resp.status_code == 200

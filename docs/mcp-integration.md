@@ -109,3 +109,4 @@ MCP_TRANSPORT=streamable-http MCP_MOUNT_PATH=/mcp python -m app.mcp_server
 1. `AUTH_ENABLED` 仅用于 FastAPI HTTP 接口，不影响 MCP 直连模式。
 2. MCP 进程和 API 进程可共存，也可只运行 MCP 进程。
 3. 若数据库是 Postgres 且启用 pgvector，启动时会尝试创建 `vector` 扩展。
+4. 用户态 MCP 工具可直接传 `session_token`；如果不想每次传，也可在 MCP server 进程环境里设置 `PROEXP_MCP_SESSION_TOKEN`（或兼容 `MCP_SESSION_TOKEN`）作为默认 token。

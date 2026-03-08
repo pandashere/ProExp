@@ -756,3 +756,19 @@ def test_memory_get_invalid_token():
     result = memory_get(session_token="bad-token", memory_id="missing")
     assert result["status"] == "unauthorized"
     assert result["user_id"] is None
+
+
+def test_mcp_env_session_token_fallback(monkeypatch) -> None:
+    uid = "env-token-" + uuid4().hex[:6]
+    token = register_and_login(uid)
+    monkeypatch.setenv("PROEXP_MCP_SESSION_TOKEN", token)
+
+    upload = memory_upload(
+        title="env token upload",
+        solutions="created via env token",
+        trouble_shooting="no explicit token passed",
+    )
+    assert upload["created"] is True
+
+    search = memory_search(query="env token upload", top_k=5)
+    assert any(item["memory_id"] == upload["memory_id"] for item in search["items"])

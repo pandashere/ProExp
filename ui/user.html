@@ -815,6 +815,7 @@
       <div class="sidebar-footer">
         <strong id="sidebarUserId">-</strong>
         <span id="sidebarProjectId">项目: -</span>
+        <span id="sidebarTokenHint" class="helper-text">Token: -</span>
       </div>
       <button class="nav-btn" id="changePasswordBtn" style="margin-bottom:4px">修改密码</button>
       <button class="nav-btn" data-action="logout">退出当前用户</button>
@@ -824,6 +825,8 @@
       <section class="top-strip glass">
         <div class="strip-left">
           <span class="chip" id="chipUser">用户：-</span>
+          <span class="chip" id="chipToken">Token：-</span>
+          <button class="ghost btn-xs" id="copySessionTokenBtn" type="button">复制 Token</button>
           <div class="project-switcher">
             <button id="projectSwitcherBtn" class="project-switcher-btn" type="button">▾ 当前项目：-</button>
             <div id="projectSwitcherMenu" class="project-menu hidden"></div>
@@ -1835,6 +1838,21 @@
       document.getElementById('projectMemoryFilter')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadProjectMemoryList(); });
       document.addEventListener('keydown', handleShortcutKeys);
       document.querySelectorAll('[data-my-view]').forEach((btn) => btn.addEventListener('click', () => switchMyView(btn.dataset.myView)));
+      document.getElementById('copySessionTokenBtn')?.addEventListener('click', async () => {
+        const token = state.authSession?.sessionToken || loadUserSession().sessionToken || '';
+        if (!token) throw new Error('当前没有可复制的 token');
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(token);
+        } else {
+          const input = document.createElement('input');
+          input.value = token;
+          document.body.appendChild(input);
+          input.select();
+          document.execCommand('copy');
+          input.remove();
+        }
+        setStatus('当前 session token 已复制。');
+      });
       document.getElementById('mySelectAll')?.addEventListener('change', toggleSelectAllMy);
       document.getElementById('myBulkDeleteBtn')?.addEventListener('click', bulkDeleteOwnMemories);
       document.getElementById('myBulkExportBtn')?.addEventListener('click', exportOwnMemories);
@@ -1845,12 +1863,21 @@
 
     function updateTopStrip() {
       document.getElementById('chipUser').textContent = `用户：${state.config.user_id || '-'}`;
+      const token = state.authSession?.sessionToken || loadUserSession().sessionToken || '';
+      const shortToken = token ? `${token.slice(0, 8)}...${token.slice(-6)}` : '-';
+      const chipToken = document.getElementById('chipToken');
+      if (chipToken) {
+        chipToken.textContent = `Token：${shortToken}`;
+        chipToken.title = token || '当前没有可用 token';
+      }
       document.getElementById('chipProjectCount').textContent = `项目数：${(state.projects || []).length}`;
       document.getElementById('chipShareCount').textContent = `收到分享：${state.bootstrap?.incoming_share_count || 0}`;
       const sidebarUser = document.getElementById('sidebarUserId');
       if (sidebarUser) sidebarUser.textContent = state.config.user_id || '-';
       const sidebarProject = document.getElementById('sidebarProjectId');
       if (sidebarProject) sidebarProject.textContent = `项目: ${state.config.project_id || '-'}`;
+      const sidebarTokenHint = document.getElementById('sidebarTokenHint');
+      if (sidebarTokenHint) sidebarTokenHint.textContent = `Token: ${shortToken}`;
       const dashboardScope = document.getElementById('dashboardScopeHint');
       if (dashboardScope) dashboardScope.textContent = `当前数据范围：项目 ${state.config.project_id || '-'}`;
       const myScope = document.getElementById('myScopeHint');

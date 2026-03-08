@@ -245,6 +245,13 @@ def _resolve_session(session_token: str, tenant_id: str = "default") -> str | No
         db.close()
 
 
+def _resolve_session_from_input_or_env(session_token: str | None, tenant_id: str = "default") -> tuple[str | None, str | None]:
+    effective_token = (session_token or "").strip() or os.getenv("PROEXP_MCP_SESSION_TOKEN", "").strip() or os.getenv("MCP_SESSION_TOKEN", "").strip()
+    if not effective_token:
+        return None, None
+    return _resolve_session(effective_token, tenant_id), effective_token
+
+
 def _get_user_project_ids(user_id: str, tenant_id: str = "default") -> list[str]:
     """返回用户作为成员的所有项目 ID 列表。"""
     db_module.get_engine()
@@ -724,21 +731,21 @@ def memory_share_list(
     )
 )
 def memory_upload(
-    session_token: str,
     title: str,
     solutions: str = "",
     trouble_shooting: str = "",
     tenant_id: str = "default",
     ignore_similar_conflict: bool = False,
+    session_token: str | None = None,
 ) -> dict[str, Any]:
-    user_id = _resolve_session(session_token, tenant_id)
+    user_id, resolved_token = _resolve_session_from_input_or_env(session_token, tenant_id)
     if not user_id:
         return {
             "created": False,
             "memory_id": None,
             "status": "unauthorized",
             "user_id": None,
-            "reason": "invalid or expired session token",
+            "reason": "invalid, expired, or missing session token",
         }
 
     from app.schemas import UserDirectCreateMemoryRequest
@@ -803,7 +810,6 @@ def memory_upload(
     )
 )
 def memory_update(
-    session_token: str,
     memory_id: str,
     title: str | None = None,
     solutions: str | None = None,
@@ -811,15 +817,16 @@ def memory_update(
     visibility: str | None = None,
     new_project_id: str | None = None,
     tenant_id: str = "default",
+    session_token: str | None = None,
 ) -> dict[str, Any]:
-    user_id = _resolve_session(session_token, tenant_id)
+    user_id, resolved_token = _resolve_session_from_input_or_env(session_token, tenant_id)
     if not user_id:
         return {
             "updated": False,
             "memory_id": memory_id,
             "status": "unauthorized",
             "user_id": None,
-            "reason": "invalid or expired session token",
+            "reason": "invalid, expired, or missing session token",
         }
 
     owned_memory = _load_owned_memory(memory_id, user_id, tenant_id)
@@ -869,22 +876,22 @@ def memory_update(
     )
 )
 def memory_search(
-    session_token: str,
     query: str,
     project_ids: list[str] | None = None,
     top_k: int = 5,
     tenant_id: str = "default",
     include_group: bool = True,
     include_shared: bool = True,
+    session_token: str | None = None,
 ) -> dict[str, Any]:
-    user_id = _resolve_session(session_token, tenant_id)
+    user_id, resolved_token = _resolve_session_from_input_or_env(session_token, tenant_id)
     if not user_id:
         return {
             "error": "unauthorized",
             "user_id": None,
             "items": [],
             "total": 0,
-            "reason": "invalid or expired session token",
+            "reason": "invalid, expired, or missing session token",
         }
 
     member_pids = _get_user_project_ids(user_id, tenant_id)
@@ -957,17 +964,17 @@ def memory_search(
     )
 )
 def memory_get(
-    session_token: str,
     memory_id: str,
     tenant_id: str = "default",
+    session_token: str | None = None,
 ) -> dict[str, Any]:
-    user_id = _resolve_session(session_token, tenant_id)
+    user_id, resolved_token = _resolve_session_from_input_or_env(session_token, tenant_id)
     if not user_id:
         return {
             "memory_id": memory_id,
             "status": "unauthorized",
             "user_id": None,
-            "reason": "invalid or expired session token",
+            "reason": "invalid, expired, or missing session token",
         }
 
     member_pids = _get_user_project_ids(user_id, tenant_id)

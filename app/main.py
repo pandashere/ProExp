@@ -40,6 +40,10 @@ from app.schemas import (
     ChangePasswordResponse,
     DraftMemoryRequest,
     DraftMemoryResponse,
+    UserDraftDeleteRequest,
+    UserDraftDeleteResponse,
+    UserDraftListRequest,
+    UserDraftListResponse,
     MemoryFeedbackRequest,
     MemoryFeedbackResponse,
     ProjectAdminMemoryActionRequest,
@@ -176,6 +180,16 @@ def change_password(req: ChangePasswordRequest, service: UserAuthService = Depen
 @app.post("/v1/memory/draft", response_model=DraftMemoryResponse)
 def draft_memory(req: DraftMemoryRequest, service: MemoryService = Depends(get_memory_service)) -> DraftMemoryResponse:
     return service.create_draft(req)
+
+
+@app.post("/v1/memory/draft/list", response_model=UserDraftListResponse)
+def list_user_drafts(req: UserDraftListRequest, service: MemoryService = Depends(get_memory_service)) -> UserDraftListResponse:
+    return service.list_user_drafts(req)
+
+
+@app.post("/v1/memory/draft/delete", response_model=UserDraftDeleteResponse)
+def delete_user_draft(req: UserDraftDeleteRequest, service: MemoryService = Depends(get_memory_service)) -> UserDraftDeleteResponse:
+    return service.delete_user_draft(req)
 
 
 @app.post("/v1/memory/session/finalize", response_model=SessionFinalizeResponse)

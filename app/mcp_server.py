@@ -303,31 +303,87 @@ def _load_owned_memory(memory_id: str, user_id: str, tenant_id: str = "default")
         db.close()
 
 
-def _build_memory_conflict_guidance(*, conflict_type: str, conflict_memory: dict[str, Any], tool_name: str, retry_args: dict[str, Any] | None = None) -> dict[str, Any]:
-    guidance = {
-        "status": "confirmation_required",
-        "conflict_type": conflict_type,
-        "conflicting_memory": conflict_memory,
-        "note": "If you decide to update an existing memory, always call `memory_get` first and reorganize the current memory into a new final version before `memory_update`.",
-        "options": [
-            {"action": "abandon", "description": "Do not submit this memory yet."},
+def _build_memory_conflict_guidance(
+    *,
+    conflict_type: str,
+    conflict_memory: dict[str, Any],
+    tool_name: str,
+    retry_args: dict[str, Any] | None = None,
+    similar_memories: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    similar_memories = similar_memories or [conflict_memory]
+    if conflict_type == "title_conflict":
+        message = (
+            f"An existing memory has the same title: {conflict_memory.get('title', '-') } "
+            f"(ID: {conflict_memory.get('memory_id', '-')})."
+        )
+        recommendation = (
+            "Strong recommendation: retrieve and inspect the existing memory first, then let the user personally confirm "
+            "whether to update it. The agent should not overwrite it on its own."
+        )
+        options = [
+            {
+                "action": "search_existing",
+                "tool": "memory_get",
+                "required_params": ["session_token", "memory_id"],
+                "description": "Read the existing memory before making any update decision.",
+            },
             {
                 "action": "update_existing",
                 "tool": "memory_update",
                 "required_params": ["session_token", "memory_id"],
                 "optional_params": ["title", "solutions", "trouble_shooting", "visibility", "new_project_id"],
+                "description": "Only after the user explicitly confirms, update the existing memory.",
             },
-        ],
-    }
-    if retry_args is not None:
-        guidance["options"].append(
-            {
-                "action": "force_create",
-                "tool": tool_name,
-                "retry_params": retry_args,
-            }
+            {"action": "abandon", "description": "Do not submit this memory yet."},
+        ]
+    else:
+        message = (
+            f"A similar memory already exists: {conflict_memory.get('title', '-') } "
+            f"(ID: {conflict_memory.get('memory_id', '-')})."
         )
-    return guidance
+        recommendation = (
+            "Strong recommendation: retrieve that memory first, refine that existing summary with the current content, "
+            "and let the user personally confirm the decision. The agent should not decide this by itself."
+        )
+        options = [
+            {
+                "action": "search_existing",
+                "tool": "memory_get",
+                "required_params": ["session_token", "memory_id"],
+                "description": "Read the similar memory first and compare the content carefully.",
+            },
+            {
+                "action": "update_existing",
+                "tool": "memory_update",
+                "required_params": ["session_token", "memory_id"],
+                "optional_params": ["title", "solutions", "trouble_shooting", "visibility", "new_project_id"],
+                "description": "Only after the user explicitly confirms, update the similar existing memory.",
+            },
+            {"action": "abandon", "description": "Do not submit this memory yet."},
+        ]
+        if retry_args is not None:
+            options.append(
+                {
+                    "action": "force_create",
+                    "tool": tool_name,
+                    "retry_params": retry_args,
+                    "description": "Create a new memory anyway, but only after explicit user confirmation.",
+                }
+            )
+
+    return {
+        "status": "confirmation_required",
+        "confirmation_required": True,
+        "conflict_type": conflict_type,
+        "conflict_memory": conflict_memory,
+        "conflicting_memory": conflict_memory,
+        "similar_memories": similar_memories,
+        "message": message,
+        "recommendation": recommendation,
+        "note": recommendation,
+        "options": options,
+    }
 
 
 def _build_session_context(
@@ -461,9 +517,9 @@ def memory_finalize_session(
 
 def memory_commit(
     draft_id: str,
-    user_rating: int,
     user_id: str,
     project_id: str,
+    user_rating: int = 4,
     tenant_id: str = "default",
     edited_content: dict[str, Any] | None = None,
     visibility: str = "private",
@@ -498,6 +554,7 @@ def memory_commit(
                     **_build_memory_conflict_guidance(
                         conflict_type="title_conflict",
                         conflict_memory=conflict["memory"],
+                        similar_memories=conflict.get("memories"),
                         tool_name="memory_commit",
                     ),
                 }
@@ -509,6 +566,7 @@ def memory_commit(
                     **_build_memory_conflict_guidance(
                         conflict_type="similar_memory_detected",
                         conflict_memory=conflict["memory"],
+                        similar_memories=conflict.get("memories"),
                         tool_name="memory_commit",
                         retry_args={
                             "draft_id": draft_id,
@@ -743,6 +801,7 @@ def memory_upload(
         solutions=solutions,
         trouble_shooting=trouble_shooting,
         visibility="private",
+        ignore_similar_conflict=ignore_similar_conflict,
     )
     with service_context() as service:
         conflict = service.inspect_memory_conflict(
@@ -757,12 +816,14 @@ def memory_upload(
             return _build_memory_conflict_guidance(
                 conflict_type="title_conflict",
                 conflict_memory=conflict["memory"],
+                similar_memories=conflict.get("memories"),
                 tool_name="memory_upload",
             )
         if conflict and conflict["type"] == "similar_memory_detected" and not ignore_similar_conflict:
             return _build_memory_conflict_guidance(
                 conflict_type="similar_memory_detected",
                 conflict_memory=conflict["memory"],
+                similar_memories=conflict.get("memories"),
                 tool_name="memory_upload",
                 retry_args={
                     "session_token": "<same_session_token>",

@@ -14,7 +14,9 @@ For current limitations, see `docs/limitations.md`.
 - MCP server for agent-side zero-code integration.
 - Lightweight user/admin UI pages.
 - Share, project, and user session flows.
-- A newly extracted pluggable retrieval pipeline with middleware support.
+- User draft mailbox support for viewing and deleting drafts.
+- Inline confidence / heat editing in the user and admin memory lists.
+- A pluggable retrieval pipeline with middleware support.
 
 ## Repository layout
 
@@ -33,18 +35,18 @@ Chinese:
 - User guide: `docs/user-guide.md`
 - Admin guide: `docs/admin-guide.md`
 - Technical report: `docs/technical-report.md`
-- Release notes: `docs/releases/v0.4.0.md`
+- Release notes: `docs/releases/v0.5.0.md`
 
 English:
 - User guide: `docs/en/user-guide.md`
 - Admin guide: `docs/en/admin-guide.md`
 - Technical report: `docs/en/technical-report.md`
-- Release notes: `docs/en/releases/v0.4.0.md`
+- Release notes: `docs/en/releases/v0.5.0.md`
 
 Shared:
 - Changelog: `CHANGELOG.md`
 
-Current documented release: `v0.4.0`.
+Current documented release: `v0.5.0`.
 
 ## Quick start
 
@@ -65,12 +67,25 @@ Or use:
 ## Core APIs
 
 - `POST /v1/memory/draft`
+- `POST /v1/memory/draft/list`
+- `POST /v1/memory/draft/delete`
 - `POST /v1/memory/commit`
 - `POST /v1/memory/retrieve`
 - `POST /v1/memory/feedback`
 - `POST /v1/memory/session/finalize`
+- `POST /v1/memory/user/create`
+- `POST /v1/memory/user/update`
 - `POST /v1/memory/share`
 - `POST /v1/memory/share/accept`
+
+## Recent workflow updates
+
+- Direct upload no longer requires an explicit 1–5 star rating; the service now defaults to internal rating `4` when no rating is supplied.
+- The default confidence for newly created memories and drafts is now `60%`.
+- User and admin memory lists now show color-coded confidence and allow click-to-edit updates for both confidence and heat.
+- Title conflicts no longer overwrite silently; the system now returns a confirmation flow.
+- Similar-memory conflicts now return explicit titles and memory IDs and strongly recommend reading the existing memory before deciding.
+- Drafts now have a lightweight mailbox page in the user UI so users can inspect and delete them.
 
 ## MCP
 

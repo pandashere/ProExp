@@ -42,7 +42,34 @@ class MemoryCard(BaseModel):
     trouble_shooting: str = ""
     applicability: list[str] = Field(default_factory=list)
     anti_patterns: list[str] = Field(default_factory=list)
-    confidence: float = 0.5
+    confidence: float = 0.6
+
+
+class MemoryConflictItem(BaseModel):
+    memory_id: str
+    title: str
+    project_id: str
+    status: str
+    version: int
+    updated_at: datetime
+    score: float | None = None
+
+
+class MemoryConflictOption(BaseModel):
+    action: str
+    label: str
+    description: str
+
+
+class ConflictAwareResponse(BaseModel):
+    action: str | None = None
+    confirmation_required: bool = False
+    conflict_type: str | None = None
+    conflict_memory: MemoryConflictItem | None = None
+    similar_memories: list[MemoryConflictItem] = Field(default_factory=list)
+    message: str | None = None
+    recommendation: str | None = None
+    options: list[MemoryConflictOption] = Field(default_factory=list)
 
 
 class DraftMemoryRequest(BaseModel):
@@ -107,6 +134,45 @@ class DraftMemoryResponse(BaseModel):
     quality_notes: list[str] = Field(default_factory=list)
 
 
+class UserDraftListRequest(BaseModel):
+    tenant_id: str = "default"
+    user_id: str
+    project_id: str | None = None
+    status: str | None = None
+    limit: int = Field(default=200, ge=1, le=1000)
+
+
+class DraftRecord(BaseModel):
+    draft_id: str
+    title: str
+    solutions: str = ""
+    trouble_shooting: str = ""
+    project_id: str
+    session_id: str | None = None
+    scenario_key: str
+    status: str
+    confidence: float = 0.6
+    created_at: datetime
+    updated_at: datetime
+
+
+class UserDraftListResponse(BaseModel):
+    items: list[DraftRecord]
+
+
+class UserDraftDeleteRequest(BaseModel):
+    tenant_id: str = "default"
+    user_id: str
+    draft_id: str
+
+
+class UserDraftDeleteResponse(BaseModel):
+    deleted: bool
+    draft_id: str
+    status: str
+    reason: str | None = None
+
+
 class SessionFinalizeRequest(BaseModel):
     session_context: SessionContext
     auto_commit: bool = False
@@ -125,13 +191,15 @@ class CommitMemoryRequest(BaseModel):
     user_id: str
     project_id: str
     draft_id: str
-    user_rating: int = Field(ge=1, le=5)
+    user_rating: int | None = Field(default=None, ge=1, le=5)
     edited_content: MemoryCard | None = None
     visibility: str = "private"
     ignore_similar_conflict: bool = False
+    confirm_existing_memory_id: str | None = None
+    confirm_create_new: bool = False
 
 
-class CommitMemoryResponse(BaseModel):
+class CommitMemoryResponse(ConflictAwareResponse):
     committed: bool
     action: str
     reason: str | None = None
@@ -164,6 +232,7 @@ class RetrievedMemory(BaseModel):
     version: int
     visibility: str
     owner_user_id: str
+    project_id: str
     read_only: bool = False
     from_share_id: str | None = None
     updated_at: datetime
@@ -309,6 +378,8 @@ class UserMemoryUpdateRequest(BaseModel):
     trouble_shooting: str | None = None
     visibility: str | None = None
     new_project_id: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    heat_score_override: float | None = Field(default=None, ge=0.0)
 
 
 class UserMemoryUpdateResponse(BaseModel):
@@ -326,9 +397,12 @@ class UserDirectCreateMemoryRequest(BaseModel):
     solutions: str = ""
     trouble_shooting: str = ""
     visibility: str = "private"
+    ignore_similar_conflict: bool = False
+    confirm_existing_memory_id: str | None = None
+    confirm_create_new: bool = False
 
 
-class UserDirectCreateMemoryResponse(BaseModel):
+class UserDirectCreateMemoryResponse(ConflictAwareResponse):
     created: bool
     memory_id: str | None = None
     status: str
@@ -449,6 +523,8 @@ class AdminMemoryUpdateRequest(BaseModel):
     anti_patterns: list[str] | None = None
     status: str | None = None
     visibility: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    heat_score_override: float | None = Field(default=None, ge=0.0)
 
 
 class AdminMemoryUpdateResponse(BaseModel):

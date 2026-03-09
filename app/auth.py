@@ -55,10 +55,13 @@ async def verify_admin_request_auth(request: Request) -> None:
 
     valid_keys = admin_keys or user_keys
     if not valid_keys:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="admin auth enabled but no admin_api_keys/auth_api_keys configured",
+        # No keys configured at all — treat admin auth as effectively disabled.
+        # This prevents a confusing 500 on unconfigured deployments.
+        logger.warning(
+            "admin_auth_enabled=true but no admin_api_keys/auth_api_keys configured; "
+            "skipping admin auth (all requests allowed)"
         )
+        return
 
     provided = request.headers.get("x-admin-key", "").strip()
     if not provided:

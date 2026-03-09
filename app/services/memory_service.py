@@ -59,9 +59,12 @@ from app.schemas import (
     BookmarkMemoryResponse,
     CommitMemoryRequest,
     CommitMemoryResponse,
+    DraftRecord,
     DraftMemoryRequest,
     DraftMemoryResponse,
     MemoryCard,
+    MemoryConflictItem,
+    MemoryConflictOption,
     MemoryMetricItem,
     MemoryFeedbackRequest,
     MemoryFeedbackResponse,
@@ -107,6 +110,10 @@ from app.schemas import (
     UserBootstrapResponse,
     UserDirectCreateMemoryRequest,
     UserDirectCreateMemoryResponse,
+    UserDraftDeleteRequest,
+    UserDraftDeleteResponse,
+    UserDraftListRequest,
+    UserDraftListResponse,
     UserMemoryDeleteRequest,
     UserMemoryDeleteResponse,
     UserMemoryUpdateRequest,
@@ -146,6 +153,9 @@ class SimilarityMatch:
 
 
 class MemoryService:
+    DEFAULT_CONFIDENCE = 0.60
+    DEFAULT_USER_RATING = 4
+    MAX_SIMILAR_CONFLICTS = 3
     CONFIDENCE_BASE_WEIGHT = 0.45
     CONFIDENCE_CARD_WEIGHT = 0.25
     CONFIDENCE_RATING_WEIGHT = 0.30
@@ -153,6 +163,7 @@ class MemoryService:
     SHARE_ACCEPT_CONFIDENCE_PENALTY = 0.05
     SHARE_ACCEPT_CONFIDENCE_FLOOR = 0.10
     SIMILARITY_SCORE_PRECISION = 6
+
     def __init__(
         self,
         db: Session,
@@ -210,7 +221,7 @@ class MemoryService:
             trouble_shooting=memory.trouble_shooting or "",
             applicability=list(memory.applicability or []),
             anti_patterns=list(memory.anti_patterns or []),
-            confidence=memory.confidence or 0.8,
+            confidence=memory.confidence or self.DEFAULT_CONFIDENCE,
         )
 
     def _active_embedding_record(self, tenant_id: str, memory_id: str, space_id: str) -> MemoryEmbedding | None:
@@ -390,30 +401,75 @@ class MemoryService:
             quality_notes=quality_notes,
         )
 
+    def list_user_drafts(self, req: UserDraftListRequest) -> UserDraftListResponse:
+        q = (
+            select(MemoryDraft)
+            .where(MemoryDraft.tenant_id == req.tenant_id)
+            .where(MemoryDraft.user_id == req.user_id)
+            .order_by(MemoryDraft.updated_at.desc(), MemoryDraft.created_at.desc())
+            .limit(req.limit)
+        )
+        if req.project_id:
+            q = q.where(MemoryDraft.project_id == req.project_id)
+        if req.status:
+            q = q.where(MemoryDraft.status == req.status)
+
+        drafts = list(self.db.scalars(q))
+        items: list[DraftRecord] = []
+        for draft in drafts:
+            card = self._card_from_draft(draft)
+            items.append(
+                DraftRecord(
+                    draft_id=draft.id,
+                    title=card.title,
+                    solutions=card.solutions,
+                    trouble_shooting=card.trouble_shooting,
+                    project_id=draft.project_id,
+                    session_id=draft.session_id,
+                    scenario_key=draft.scenario_key,
+                    status=draft.status,
+                    confidence=round(card.confidence, 4),
+                    created_at=draft.created_at,
+                    updated_at=draft.updated_at,
+                )
+            )
+        return UserDraftListResponse(items=items)
+
+    def delete_user_draft(self, req: UserDraftDeleteRequest) -> UserDraftDeleteResponse:
+        draft = self.db.scalar(
+            select(MemoryDraft)
+            .where(MemoryDraft.id == req.draft_id)
+            .where(MemoryDraft.tenant_id == req.tenant_id)
+            .where(MemoryDraft.user_id == req.user_id)
+        )
+        if not draft:
+            return UserDraftDeleteResponse(
+                deleted=False,
+                draft_id=req.draft_id,
+                status="not_found",
+                reason="draft_not_found",
+            )
+
+        self.db.delete(draft)
+        self.db.commit()
+        return UserDraftDeleteResponse(deleted=True, draft_id=req.draft_id, status="deleted")
+
     def finalize_session(self, req: SessionFinalizeRequest) -> SessionFinalizeResponse:
         draft = self.create_draft(DraftMemoryRequest(session_context=req.session_context))
         commit_result: CommitMemoryResponse | None = None
 
         if req.auto_commit:
-            if req.user_rating is None:
-                commit_result = CommitMemoryResponse(
-                    committed=False,
-                    action="skipped",
-                    reason="auto_commit_requires_user_rating",
-                    status="draft",
+            commit_result = self.commit_draft(
+                CommitMemoryRequest(
+                    tenant_id=req.session_context.tenant_id,
+                    user_id=req.session_context.user_id,
+                    project_id=req.session_context.project_id,
+                    draft_id=draft.draft_id,
+                    user_rating=req.user_rating,
+                    edited_content=req.edited_content,
+                    visibility=req.visibility,
                 )
-            else:
-                commit_result = self.commit_draft(
-                    CommitMemoryRequest(
-                        tenant_id=req.session_context.tenant_id,
-                        user_id=req.session_context.user_id,
-                        project_id=req.session_context.project_id,
-                        draft_id=draft.draft_id,
-                        user_rating=req.user_rating,
-                        edited_content=req.edited_content,
-                        visibility=req.visibility,
-                    )
-                )
+            )
 
         return SessionFinalizeResponse(draft=draft, commit=commit_result)
 
@@ -458,7 +514,7 @@ class MemoryService:
                         normalized_visibility = "private"
 
             try:
-                card = req.edited_content or MemoryCard(**draft.payload)
+                card = req.edited_content or self._card_from_draft(draft, strict=True)
             except Exception:
                 draft.status = "invalid_payload"
                 self.db.commit()
@@ -468,7 +524,8 @@ class MemoryService:
                     reason="draft_payload_invalid",
                     status="invalid_payload",
                 )
-            if req.user_rating <= 2:
+            user_rating = self._resolved_user_rating(req.user_rating)
+            if user_rating <= 2:
                 draft.status = "rejected_low_rating"
                 self.db.commit()
                 return CommitMemoryResponse(
@@ -501,37 +558,72 @@ class MemoryService:
             embedding_text = card_to_embedding_text(card)
             embedding = self.embedding_client.embed(embedding_text)
 
-            match = self._find_similar_memory(
-                tenant_id=req.tenant_id,
-                user_id=req.user_id,
-                project_id=req.project_id,
-                embedding=embedding,
-            )
             title_match = self._find_memory_by_title(
                 tenant_id=req.tenant_id,
                 user_id=req.user_id,
                 project_id=req.project_id,
                 title=card.title,
             )
-
-            chosen_memory: MemoryItem | None = None
-            event_type = "update"
-            similarity_score: float | None = None
-            action = "updated"
+            similar_matches = self._find_similar_memories(
+                tenant_id=req.tenant_id,
+                user_id=req.user_id,
+                project_id=req.project_id,
+                embedding=embedding,
+            )
+            qualified_matches = [
+                match
+                for match in similar_matches
+                if round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold
+            ]
+            confirmed_existing_id = (req.confirm_existing_memory_id or "").strip() or None
+            confirmed_create_new = bool(req.confirm_create_new or req.ignore_similar_conflict)
+            conflict_type: str | None = None
+            confirmed_existing: MemoryItem | None = None
 
             if title_match:
-                chosen_memory = title_match
-                event_type = "overwrite"
-                action = "overwritten_title"
-                if match and match.memory.id == chosen_memory.id:
-                    similarity_score = round(match.score, 4)
-            elif match and round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold:
-                if not req.ignore_similar_conflict:
-                    chosen_memory = match.memory
-                    similarity_score = round(match.score, 4)
+                conflict_type = "title_conflict"
+                if confirmed_existing_id:
+                    if confirmed_existing_id != title_match.id:
+                        return CommitMemoryResponse(
+                            committed=False,
+                            action="skipped",
+                            reason="confirmation_target_mismatch",
+                            status="draft",
+                        )
+                    confirmed_existing = title_match
+                else:
+                    return CommitMemoryResponse(
+                        committed=False,
+                        action="confirmation_required",
+                        reason=conflict_type,
+                        status="draft",
+                        **self._build_conflict_response_fields(conflict_type=conflict_type, title_match=title_match),
+                    )
+            elif qualified_matches:
+                conflict_type = "similar_memory_detected"
+                if confirmed_existing_id:
+                    confirmed_existing = next(
+                        (match.memory for match in qualified_matches if match.memory.id == confirmed_existing_id),
+                        None,
+                    )
+                    if confirmed_existing is None:
+                        return CommitMemoryResponse(
+                            committed=False,
+                            action="skipped",
+                            reason="confirmation_target_mismatch",
+                            status="draft",
+                        )
+                elif not confirmed_create_new:
+                    return CommitMemoryResponse(
+                        committed=False,
+                        action="confirmation_required",
+                        reason=conflict_type,
+                        status="draft",
+                        **self._build_conflict_response_fields(conflict_type=conflict_type, similar_matches=qualified_matches),
+                    )
 
-            if chosen_memory:
-                memory = chosen_memory
+            if confirmed_existing:
+                memory = confirmed_existing
                 before_snapshot = self._snapshot_memory(memory)
                 before = {
                     "version": memory.version,
@@ -542,7 +634,7 @@ class MemoryService:
                 self._apply_card(
                     memory,
                     card,
-                    req.user_rating,
+                    user_rating,
                     embedding,
                     draft.session_id,
                     visibility=normalized_visibility,
@@ -559,13 +651,16 @@ class MemoryService:
                     },
                     "before_snapshot": before_snapshot,
                     "after_snapshot": after_snapshot,
+                    "confirmed": True,
+                    "conflict_type": conflict_type,
                 }
-                if similarity_score is not None:
-                    event_delta["similarity"] = similarity_score
+                matched_similarity = next((match for match in qualified_matches if match.memory.id == memory.id), None)
+                if matched_similarity is not None:
+                    event_delta["similarity"] = round(matched_similarity.score, 4)
 
                 self._log_event(
                     memory.id,
-                    event_type,
+                    "overwrite" if conflict_type == "title_conflict" else "update",
                     event_delta,
                 )
                 self._sync_default_embedding_for_memory(memory, embedding)
@@ -583,8 +678,8 @@ class MemoryService:
                     source_session_id=draft.session_id,
                     source_memory_id=None,
                     visibility=normalized_visibility,
-                    rating=req.user_rating,
-                    confidence=self._blend_confidence(card.confidence, req.user_rating, base=None),
+                    rating=user_rating,
+                    confidence=self._blend_confidence(card.confidence, user_rating, base=None),
                     status="active",
                     version=1,
                     embedding=embedding,
@@ -592,8 +687,16 @@ class MemoryService:
                 self.db.add(memory)
                 self.db.flush()
                 self._sync_default_embedding_for_memory(memory, embedding)
-                self._log_event(memory.id, "create", {"from_draft_id": draft.id, "visibility": normalized_visibility})
-                action = "created"
+                self._log_event(
+                    memory.id,
+                    "create",
+                    {
+                        "from_draft_id": draft.id,
+                        "visibility": normalized_visibility,
+                        "confirmed": conflict_type == "similar_memory_detected",
+                        "conflict_type": conflict_type,
+                    },
+                )
 
             draft.status = "committed"
             self.db.commit()
@@ -601,7 +704,8 @@ class MemoryService:
 
             return CommitMemoryResponse(
                 committed=True,
-                action=action,
+                action="confirmed_update" if confirmed_existing else ("confirmed_create" if conflict_type == "similar_memory_detected" else "created"),
+                reason=conflict_type,
                 memory_id=memory.id,
                 version=memory.version,
                 status=memory.status,
@@ -1267,6 +1371,12 @@ class MemoryService:
                             normalized_visibility = "private"
                 memory.visibility = normalized_visibility
                 changed = True
+        if req.confidence is not None:
+            memory.confidence = self._clamp(req.confidence, 0.0, 1.0)
+            changed = True
+        if req.heat_score_override is not None:
+            memory.heat_score_override = req.heat_score_override
+            changed = True
         if req.new_project_id is not None and req.new_project_id != memory.project_id:
             _any_target_m = self.db.scalar(
                 select(ProjectMember.id)
@@ -1335,15 +1445,105 @@ class MemoryService:
         if not title:
             raise InvalidRequestError("title is required")
 
-        memory_id = str(uuid.uuid4())
         card = MemoryCard(
             title=title,
             solutions=req.solutions.strip(),
             trouble_shooting=req.trouble_shooting.strip(),
-            confidence=0.8,
+            confidence=self.DEFAULT_CONFIDENCE,
         )
-        embedding = self.embedding_client.embed(card_to_embedding_text(card))
+        title_match = self._find_memory_by_title(
+            tenant_id=req.tenant_id,
+            user_id=req.user_id,
+            project_id=req.project_id,
+            title=card.title,
+        )
 
+        confirmed_existing_id = (req.confirm_existing_memory_id or "").strip() or None
+        confirmed_create_new = bool(req.confirm_create_new or req.ignore_similar_conflict)
+
+        if title_match and confirmed_existing_id and confirmed_existing_id != title_match.id:
+            return UserDirectCreateMemoryResponse(
+                created=False,
+                status="draft",
+                reason="confirmation_target_mismatch",
+                action="skipped",
+            )
+
+        embedding = self.embedding_client.embed(card_to_embedding_text(card))
+        qualified_matches = [
+            match
+            for match in self._find_similar_memories(
+                tenant_id=req.tenant_id,
+                user_id=req.user_id,
+                project_id=req.project_id,
+                embedding=embedding,
+            )
+            if round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold
+        ]
+
+        if title_match and not confirmed_existing_id:
+            return UserDirectCreateMemoryResponse(
+                created=False,
+                status="confirmation_required",
+                reason="title_conflict",
+                action="confirmation_required",
+                **self._build_conflict_response_fields(conflict_type="title_conflict", title_match=title_match),
+            )
+
+        if qualified_matches and not confirmed_existing_id and not confirmed_create_new:
+            return UserDirectCreateMemoryResponse(
+                created=False,
+                status="confirmation_required",
+                reason="similar_memory_detected",
+                action="confirmation_required",
+                **self._build_conflict_response_fields(conflict_type="similar_memory_detected", similar_matches=qualified_matches),
+            )
+
+        if confirmed_existing_id:
+            memory = title_match or next((match.memory for match in qualified_matches if match.memory.id == confirmed_existing_id), None)
+            if memory is None:
+                return UserDirectCreateMemoryResponse(
+                    created=False,
+                    status="draft",
+                    reason="confirmation_target_mismatch",
+                    action="skipped",
+                )
+
+            before_snapshot = self._snapshot_memory(memory)
+            memory.title = card.title
+            memory.solutions = card.solutions
+            memory.trouble_shooting = card.trouble_shooting
+            memory.visibility = visibility
+            memory.embedding = embedding
+            memory.status = "active"
+            memory.rating = int(round((memory.rating + self.DEFAULT_USER_RATING) / 2))
+            conflict_type = "title_conflict" if title_match and memory.id == title_match.id else "similar_memory_detected"
+            memory.confidence = self._blend_confidence(card.confidence, self.DEFAULT_USER_RATING, base=memory.confidence)
+            memory.version += 1
+            self._sync_default_embedding_for_memory(memory, embedding)
+            self._log_event(
+                memory.id,
+                "overwrite" if conflict_type == "title_conflict" else "update",
+                {
+                    "before_snapshot": before_snapshot,
+                    "after_snapshot": self._snapshot_memory(memory),
+                    "source": "user_direct_create",
+                    "confirmed": True,
+                    "conflict_type": conflict_type,
+                },
+                operator="user",
+            )
+            self.db.commit()
+            self.db.refresh(memory)
+            return UserDirectCreateMemoryResponse(
+                created=True,
+                memory_id=memory.id,
+                status="updated",
+                reason=conflict_type,
+                action="confirmed_update",
+            )
+
+        memory_id = str(uuid.uuid4())
         memory = MemoryItem(
             id=memory_id,
             tenant_id=req.tenant_id,
@@ -1355,7 +1555,7 @@ class MemoryService:
             trouble_shooting=card.trouble_shooting,
             visibility=visibility,
             status="active",
-            rating=4,
+            rating=self.DEFAULT_USER_RATING,
             confidence=card.confidence,
             version=1,
             embedding=embedding,
@@ -1365,12 +1565,24 @@ class MemoryService:
         self.db.add(memory)
         self.db.flush()
         self._sync_default_embedding_for_memory(memory, embedding)
-        self._log_event(memory.id, "create", {"source": "user_direct_create", "visibility": visibility}, operator="user")
+        self._log_event(
+            memory.id,
+            "create",
+            {
+                "source": "user_direct_create",
+                "visibility": visibility,
+                "confirmed": bool(qualified_matches),
+                "conflict_type": "similar_memory_detected" if qualified_matches else None,
+            },
+            operator="user",
+        )
         self.db.commit()
         return UserDirectCreateMemoryResponse(
             created=True,
             memory_id=memory_id,
             status="created",
+            action="confirmed_create" if qualified_matches else "created",
+            reason="similar_memory_detected" if qualified_matches else None,
         )
 
     def stats(self, req: StatsRequest) -> StatsResponse:
@@ -1571,16 +1783,6 @@ class MemoryService:
         solutions: str,
         trouble_shooting: str,
     ) -> dict[str, object] | None:
-        card = memory_card_from_fields(
-            title=title,
-            solutions=solutions,
-            trouble_shooting=trouble_shooting,
-            applicability=[],
-            anti_patterns=[],
-            confidence=0.8,
-        )
-        embedding_text = card_to_embedding_text(card)
-        embedding = self.embedding_client.embed(embedding_text)
         title_match = self._find_memory_by_title(
             tenant_id=tenant_id,
             user_id=user_id,
@@ -1590,34 +1792,36 @@ class MemoryService:
         if title_match:
             return {
                 "type": "title_conflict",
-                "memory": {
-                    "memory_id": title_match.id,
-                    "title": title_match.title,
-                    "project_id": title_match.project_id,
-                    "status": title_match.status,
-                    "version": title_match.version,
-                    "updated_at": title_match.updated_at.isoformat(),
-                },
+                "memory": self._conflict_item_payload(title_match),
+                "memories": [self._conflict_item_payload(title_match)],
             }
 
-        match = self._find_similar_memory(
+        card = memory_card_from_fields(
+            title=title,
+            solutions=solutions,
+            trouble_shooting=trouble_shooting,
+            applicability=[],
+            anti_patterns=[],
+            confidence=self.DEFAULT_CONFIDENCE,
+        )
+        embedding_text = card_to_embedding_text(card)
+        embedding = self.embedding_client.embed(embedding_text)
+        matches = self._find_similar_memories(
             tenant_id=tenant_id,
             user_id=user_id,
             project_id=project_id,
             embedding=embedding,
         )
-        if match and round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold:
+        qualified = [
+            match
+            for match in matches
+            if round(match.score, self.SIMILARITY_SCORE_PRECISION) >= self.settings.similarity_threshold
+        ]
+        if qualified:
             return {
                 "type": "similar_memory_detected",
-                "memory": {
-                    "memory_id": match.memory.id,
-                    "title": match.memory.title,
-                    "project_id": match.memory.project_id,
-                    "status": match.memory.status,
-                    "version": match.memory.version,
-                    "updated_at": match.memory.updated_at.isoformat(),
-                    "score": round(match.score, 4),
-                },
+                "memory": self._conflict_item_payload(qualified[0].memory, qualified[0].score),
+                "memories": [self._conflict_item_payload(match.memory, match.score) for match in qualified],
             }
         return None
 
@@ -1691,6 +1895,12 @@ class MemoryService:
                     f"invalid visibility '{req.visibility}'; must be one of {sorted(VALID_VISIBILITIES)}"
                 )
             memory.visibility = normalized_visibility
+            changed = True
+        if req.confidence is not None:
+            memory.confidence = self._clamp(req.confidence, 0.0, 1.0)
+            changed = True
+        if req.heat_score_override is not None:
+            memory.heat_score_override = req.heat_score_override
             changed = True
 
         if changed:
@@ -2636,6 +2846,113 @@ class MemoryService:
         )
         return self.db.scalar(q)
 
+    def _card_from_draft(self, draft: MemoryDraft, *, strict: bool = False) -> MemoryCard:
+        payload = draft.payload if isinstance(draft.payload, dict) else {}
+        if strict and not payload.get("title"):
+            raise ValueError("draft payload invalid")
+        try:
+            confidence = float(payload.get("confidence") or self.DEFAULT_CONFIDENCE)
+        except (TypeError, ValueError):
+            if strict:
+                raise ValueError("draft payload invalid")
+            confidence = self.DEFAULT_CONFIDENCE
+        return MemoryCard(
+            title=str(payload.get("title") or "Untitled draft").strip()[:160],
+            solutions=str(payload.get("solutions") or "").strip(),
+            trouble_shooting=str(payload.get("trouble_shooting") or "").strip(),
+            applicability=list(payload.get("applicability") or []),
+            anti_patterns=list(payload.get("anti_patterns") or []),
+            confidence=self._clamp(confidence, 0.0, 1.0),
+        )
+
+    @classmethod
+    def _resolved_user_rating(cls, user_rating: int | None) -> int:
+        return user_rating if user_rating is not None else cls.DEFAULT_USER_RATING
+
+    def _conflict_item_payload(self, memory: MemoryItem, score: float | None = None) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "memory_id": memory.id,
+            "title": memory.title,
+            "project_id": memory.project_id,
+            "status": memory.status,
+            "version": memory.version,
+            "updated_at": memory.updated_at.isoformat(),
+        }
+        if score is not None:
+            payload["score"] = round(score, 4)
+        return payload
+
+    def _conflict_item(self, memory: MemoryItem, score: float | None = None) -> MemoryConflictItem:
+        return MemoryConflictItem(
+            memory_id=memory.id,
+            title=memory.title,
+            project_id=memory.project_id,
+            status=memory.status,
+            version=memory.version,
+            updated_at=memory.updated_at,
+            score=round(score, 4) if score is not None else None,
+        )
+
+    def _build_conflict_response_fields(
+        self,
+        *,
+        conflict_type: str,
+        title_match: MemoryItem | None = None,
+        similar_matches: list[SimilarityMatch] | None = None,
+    ) -> dict[str, object]:
+        similar_matches = similar_matches or []
+        primary_match = title_match or (similar_matches[0].memory if similar_matches else None)
+        if primary_match is None:
+            return {}
+
+        if conflict_type == "title_conflict":
+            message = f"发现同名经验：{primary_match.title}（ID: {primary_match.id}）。"
+            recommendation = "请先查看或检索这条已有经验，再由用户亲自确认是否更新该条经验；不要让 agent 自动覆盖。"
+            options = [
+                MemoryConflictOption(
+                    action="search_existing",
+                    label="先查看原经验",
+                    description="建议先检索并阅读已有经验，再决定是否更新。",
+                ),
+                MemoryConflictOption(
+                    action="confirm_update_existing",
+                    label="确认更新原经验",
+                    description="仅在用户亲自确认后，用当前内容更新该条已有经验。",
+                ),
+            ]
+            similar_items: list[MemoryConflictItem] = [self._conflict_item(primary_match)]
+        else:
+            message = f"发现相似经验：{primary_match.title}（ID: {primary_match.id}）。"
+            recommendation = "强烈建议先检索该经验，并使用当前经验完善原摘要；此项最好由用户亲自确认，而不是由 agent 自行决定。"
+            options = [
+                MemoryConflictOption(
+                    action="search_existing",
+                    label="先检索相似经验",
+                    description="优先查看相似经验并基于当前内容完善原摘要。",
+                ),
+                MemoryConflictOption(
+                    action="confirm_update_existing",
+                    label="确认更新已有经验",
+                    description="仅在用户确认后，用当前内容更新这条相似经验。",
+                ),
+                MemoryConflictOption(
+                    action="confirm_create_new",
+                    label="仍然新建一条",
+                    description="仅在用户明确确认后，跳过相似冲突提示并保留为新经验。",
+                ),
+            ]
+            similar_items = [self._conflict_item(match.memory, match.score) for match in similar_matches]
+
+        return {
+            "confirmation_required": True,
+            "conflict_type": conflict_type,
+            "conflict_memory": self._conflict_item(primary_match, similar_matches[0].score if similar_matches and primary_match.id == similar_matches[0].memory.id else None),
+            "similar_memories": similar_items,
+            "message": message,
+            "recommendation": recommendation,
+            "options": options,
+        }
+
     def _find_similar_memory(
         self,
         tenant_id: str,
@@ -2643,6 +2960,23 @@ class MemoryService:
         project_id: str,
         embedding: list[float],
     ) -> SimilarityMatch | None:
+        matches = self._find_similar_memories(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            project_id=project_id,
+            embedding=embedding,
+        )
+        return matches[0] if matches else None
+
+    def _find_similar_memories(
+        self,
+        tenant_id: str,
+        user_id: str,
+        project_id: str,
+        embedding: list[float],
+        *,
+        limit: int | None = None,
+    ) -> list[SimilarityMatch]:
         q = (
             select(MemoryItem)
             .where(MemoryItem.tenant_id == tenant_id)
@@ -2652,17 +2986,19 @@ class MemoryService:
         )
         candidates = list(self.db.scalars(q))
         if not candidates:
-            return None
+            return []
 
-        best = None
+        matches: list[SimilarityMatch] = []
         active_space_id = self._default_space_id()
         for candidate in candidates:
             active_record = self._active_embedding_record(tenant_id, candidate.id, active_space_id)
             compare_vector = active_record.embedding if active_record and active_record.embedding else candidate.embedding
             score = cosine_similarity(embedding, compare_vector)
-            if best is None or score > best.score:
-                best = SimilarityMatch(memory=candidate, score=score)
-        return best
+            matches.append(SimilarityMatch(memory=candidate, score=score))
+
+        matches.sort(key=lambda item: item.score, reverse=True)
+        max_items = limit or self.MAX_SIMILAR_CONFLICTS
+        return matches[:max_items]
 
     @staticmethod
     def _session_has_sufficient_signal(clues: dict) -> bool:
@@ -2828,13 +3164,16 @@ class MemoryService:
             created_at_utc = self._as_utc(memory.created_at)
             age_days = max((now - created_at_utc).total_seconds() / 86400.0, 1.0)
             update_frequency = update_count / max(age_days / 30.0, 1.0)
-            heat_score = (
-                retrieve_hits * 0.6
-                + useful_feedback_count * 1.8
-                + update_count * 0.7
-                + float(memory.rating) * 0.25
-                + float(memory.confidence) * 2.0
-            )
+            if memory.heat_score_override is not None:
+                heat_score = float(memory.heat_score_override)
+            else:
+                heat_score = (
+                    retrieve_hits * 0.6
+                    + useful_feedback_count * 1.8
+                    + update_count * 0.7
+                    + float(memory.rating) * 0.25
+                    + float(memory.confidence) * 2.0
+                )
 
             output.append(
                 MemoryMetricItem(

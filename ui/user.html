@@ -810,6 +810,7 @@
       <div class="brand">ProExp 用户经验中心</div>
       <button class="nav-btn active" data-tab="dashboard">总览</button>
       <button class="nav-btn" data-tab="my">我的经验</button>
+      <button class="nav-btn" data-tab="drafts">草稿箱</button>
       <button class="nav-btn" data-tab="share">分享</button>
       <button class="nav-btn" data-tab="projects">项目</button>
       <div class="sidebar-footer">
@@ -946,7 +947,7 @@
             <h5 style="margin:0 0 4px;">项目共享经验 <span id="groupMemoryCount" class="muted" style="font-size:0.85em;"></span></h5>
             <div class="table-wrap">
               <table id="groupMemoryTable">
-                <thead><tr><th>标题</th><th>来源用户</th><th>所属项目</th><th>热度</th><th>操作</th></tr></thead>
+                <thead><tr><th>标题</th><th>来源用户</th><th>所属项目</th><th>置信度</th><th>热度/影响</th><th>操作</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -955,7 +956,7 @@
             <h5 style="margin:0 0 4px;">分享至此项目 <span id="sharedMemoryCount" class="muted" style="font-size:0.85em;"></span></h5>
             <div class="table-wrap">
               <table id="sharedToProjectTable">
-                <thead><tr><th>标题</th><th>分享者</th><th>来源项目</th><th>热度</th><th>操作</th></tr></thead>
+                <thead><tr><th>标题</th><th>分享者</th><th>来源项目</th><th>置信度</th><th>热度/影响</th><th>操作</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -1037,8 +1038,7 @@
                 <select id="createProjectId"></select>
               </div>
               <div class="helper-text" id="createProjectHint">当前项目：-</div>
-              <span class="helper-text">保存时默认按 4 星质量入库。</span>
-              <select id="createRating" class="hidden"><option value="4" selected>评分 4</option></select>
+              <span class="helper-text">默认置信度为 60%，后续可在列表中点击修改。</span>
             </div>
             <div class="row" style="margin-top:8px;">
               <button class="primary" id="saveMemoryBtn">保存经验</button>
@@ -1069,7 +1069,7 @@
           <div class="table-info" id="searchTableInfo"></div>
           <div class="table-wrap" style="margin-top:10px;">
             <table id="searchTable">
-              <thead><tr><th>标题</th><th>来源</th><th>匹配分</th><th>范围</th><th>操作</th></tr></thead>
+              <thead><tr><th>标题</th><th>来源</th><th>匹配分</th><th>置信度</th><th>范围</th><th>操作</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -1121,7 +1121,7 @@
           <div class="table-info" id="myMemoryTableInfo"></div>
           <div class="table-wrap">
             <table id="myMemoryTable">
-              <thead><tr><th><input type="checkbox" id="mySelectAll" /></th><th>标题</th><th>来源</th><th>项目</th><th>热度</th><th>更新时间</th><th>操作</th></tr></thead>
+              <thead><tr><th><input type="checkbox" id="mySelectAll" /></th><th>标题</th><th>来源</th><th>项目</th><th>置信度</th><th>热度/影响</th><th>更新时间</th><th>操作</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -1155,6 +1155,51 @@
             <div class="row" style="margin-top:8px;">
               <button class="ghost" id="myCancelEditBtn">取消</button>
               <button id="mySaveEditBtn">保存修改</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-drafts" class="panel glass tab-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>草稿箱</h3>
+            <p class="desc">查看当前账号的 draft，并按需删除。这里不会删除已提交的正式经验。</p>
+          </div>
+          <div class="section-tools">
+            <select id="draftProjectFilter"></select>
+            <select id="draftStatusFilter">
+              <option value="">全部状态</option>
+              <option value="draft">draft</option>
+              <option value="committed">committed</option>
+              <option value="invalid_payload">invalid_payload</option>
+              <option value="rejected_low_rating">rejected_low_rating</option>
+              <option value="skipped_low_signal">skipped_low_signal</option>
+            </select>
+            <span class="refresh-stamp" id="stampDrafts">最后刷新：-</span>
+            <button class="ghost btn-icon" id="loadDraftsBtn" title="刷新草稿箱">↻</button>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <div class="table-info" id="draftTableInfo"></div>
+          <div class="table-wrap">
+            <table id="draftTable">
+              <thead><tr><th>标题</th><th>项目</th><th>状态</th><th>置信度</th><th>更新时间</th><th>操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="split-2" style="margin-top:10px;">
+          <div class="subcard">
+            <h4>草稿预览</h4>
+            <div id="draftDetailCard" class="preview-card"><div class="muted">请选择一条草稿查看详情</div></div>
+          </div>
+          <div class="subcard">
+            <h4>处理建议</h4>
+            <div class="muted" style="font-size:13px;line-height:1.8;">
+              若草稿对应的是已有经验，请先检索原经验并确认是否合并；删除草稿只会移除该 draft 记录，不会影响正式经验。
             </div>
           </div>
         </div>
@@ -1285,6 +1330,7 @@
       dashboardIncludeGroup: false,
       searchIncludeGroup: false,
       myMemoryItems: [],
+      draftItems: [],
       selectedShareUsers: new Set(),
       selectedShareProjects: new Set(),
       myViewMode: 'all',
@@ -1292,6 +1338,7 @@
       myMemoriesFiltered: [],
       selectedOwnMemoryIds: new Set(),
       currentMyMemory: null,
+      pendingCreateConflict: null,
       uiConfig: {auth_required: false, default_project_id: 'p1'},
       authSession: {sessionToken: '', userId: ''},
     };
@@ -1429,6 +1476,89 @@
     function formatHeat(value) {
       const num = Number(value || 0);
       return Number.isFinite(num) ? num.toFixed(1) : '0.0';
+    }
+
+    function formatConfidence(value, memoryId) {
+      const num = Number(value ?? 0.5);
+      const pct = Math.round(num * 100);
+      const color = pct >= 75 ? '#1a8f79' : pct >= 50 ? '#e09e2e' : '#be5f3a';
+      const clickable = memoryId
+        ? `class="conf-badge" data-memory-id="${escHtml(memoryId)}" data-conf="${num.toFixed(4)}" style="cursor:pointer;text-decoration:underline dotted;" title="点击修改置信度（当前 ${pct}%）"`
+        : `title="置信度 ${pct}%"`;
+      return `<span ${clickable} style="font-size:0.85em;font-weight:600;color:${color};">${pct}%</span>`;
+    }
+
+    function formatHeatClickable(score, memoryId) {
+      const num = Number(score || 0);
+      const s = Math.round(Math.min(5, Math.max(0, num / 2)));
+      const color = s >= 4 ? '#1a8f79' : s >= 2 ? '#e09e2e' : '#be5f3a';
+      const numHtml = memoryId
+        ? `<span class="heat-num" data-memory-id="${escHtml(memoryId)}" data-heat="${num.toFixed(4)}" style="cursor:pointer;text-decoration:underline dotted;color:${color};font-size:0.85em;font-weight:600;" title="点击修改热度（当前 ${num.toFixed(1)}）">${num.toFixed(1)}</span>`
+        : `<span style="color:${color};font-size:0.85em;font-weight:600;">${num.toFixed(1)}</span>`;
+      const barHtml = `<div class="heat-bar" title="热度 ${num.toFixed(1)}">${[1,2,3,4,5].map((i) => `<div class="heat-seg${i <= s ? ` on-${i}` : ''}"></div>`).join('')}</div>`;
+      return numHtml + barHtml;
+    }
+
+    async function patchOwnMemory(memoryId, patch, projectId = state.config.project_id) {
+      await post('/v1/memory/user/update', {
+        tenant_id: state.config.tenant_id,
+        user_id: state.config.user_id,
+        project_id: projectId,
+        memory_id: memoryId,
+        ...patch,
+      });
+    }
+
+    function resolveMemoryProjectId(memoryId, fallback = state.config.project_id) {
+      const pools = [state.myMemoryItems || [], state.latestSearch || []];
+      for (const pool of pools) {
+        const found = pool.find((item) => item.memory_id === memoryId);
+        if (found?.project_id) return found.project_id;
+      }
+      return fallback;
+    }
+
+    function bindOwnMemoryInlineEditors(root, item, {reload = null, allowHeat = true} = {}) {
+      const projectId = item?.project_id || state.config.project_id;
+      root?.querySelector('.conf-badge[data-memory-id]')?.addEventListener('click', async (evt) => {
+        const badge = evt.currentTarget;
+        const cur = Math.round(Number(badge.dataset.conf ?? 0.6) * 100);
+        const input = prompt(`修改置信度（0–100%），当前值：${cur}`, cur);
+        if (input === null) return;
+        const v = parseInt(input, 10);
+        if (isNaN(v) || v < 0 || v > 100) { alert('请输入 0–100 之间的整数'); return; }
+        badge.style.opacity = '0.4';
+        try {
+          await patchOwnMemory(item.memory_id, {confidence: v / 100}, projectId);
+          setStatus(`置信度已更新为 ${v}%`);
+          if (reload) await reload();
+        } catch (e) {
+          setStatus(`修改失败：${e.message}`, true);
+          badge.style.opacity = '';
+        } finally {
+          badge.style.opacity = '';
+        }
+      });
+      if (!allowHeat) return;
+      root?.querySelector('.heat-num[data-memory-id]')?.addEventListener('click', async (evt) => {
+        const el = evt.currentTarget;
+        const cur = Number(el.dataset.heat ?? 0).toFixed(1);
+        const input = prompt(`修改热度（≥0），当前值：${cur}`, cur);
+        if (input === null) return;
+        const v = parseFloat(input);
+        if (isNaN(v) || v < 0) { alert('请输入 ≥0 的数值'); return; }
+        el.style.opacity = '0.4';
+        try {
+          await patchOwnMemory(item.memory_id, {heat_score_override: v}, projectId);
+          setStatus(`热度已更新为 ${v.toFixed(1)}`);
+          if (reload) await reload();
+        } catch (e) {
+          setStatus(`修改失败：${e.message}`, true);
+          el.style.opacity = '';
+        } finally {
+          el.style.opacity = '';
+        }
+      });
     }
 
     function heatBarHtml(score) {
@@ -1718,6 +1848,7 @@
         btn.classList.toggle('active', btn.dataset.tab === tab);
       });
       if (tab === 'projects') requestAnimationFrame(() => loadProjectMemoryList());
+      if (tab === 'drafts') requestAnimationFrame(() => loadDrafts());
     }
 
     function bindStaticUi() {
@@ -1759,6 +1890,9 @@
       document.getElementById('composerToggle')?.addEventListener('click', toggleComposer);
       document.getElementById('createVisibility')?.addEventListener('change', toggleCreateGroupSelect);
       document.getElementById('saveMemoryBtn')?.addEventListener('click', () => createMemory(true));
+      document.getElementById('loadDraftsBtn')?.addEventListener('click', loadDrafts);
+      document.getElementById('draftProjectFilter')?.addEventListener('change', loadDrafts);
+      document.getElementById('draftStatusFilter')?.addEventListener('change', loadDrafts);
       document.getElementById('searchIncludeProject')?.addEventListener('change', toggleSearchGroup);
       document.getElementById('searchMemoriesBtn')?.addEventListener('click', searchMemories);
       document.getElementById('loadMyMemoriesBtn')?.addEventListener('click', loadMyMemories);
@@ -1978,6 +2112,7 @@
         await loadBootstrapData(state.config.project_id);
         await loadDashboard();
         await loadMyMemories();
+        await loadDrafts();
         await loadShares();
         setStatus('数据已刷新。');
       } catch (e) {
@@ -1993,6 +2128,7 @@
       const projects = normalizeProjects(state.projects).map((project) => ({value: project.project_id, label: project.name || '全部项目'}));
       fillSelect('searchProject', projects, 'value', 'label');
       fillSelect('myProjectFilter', projects, 'value', 'label');
+      fillSelect('draftProjectFilter', projects, 'value', 'label');
       fillSelect('createProjectId', projects, 'value', 'label');
 
 
@@ -2676,6 +2812,74 @@
       }
     }
 
+    async function submitCreateMemory(payload) {
+      const data = await post('/v1/memory/user/create', payload);
+      const resultBox = document.getElementById('createResult');
+      if (!resultBox) return data;
+
+      if (data?.created) {
+        state.pendingCreateConflict = null;
+        document.getElementById('createTitle').value = '';
+        document.getElementById('createSolutions').value = '';
+        document.getElementById('createTroubleShooting').value = '';
+        const doneText = data.action === 'confirmed_update'
+          ? `✓ 已确认更新已有经验（ID: ${escHtml(data.memory_id || '-') }）`
+          : data.action === 'confirmed_create'
+            ? `✓ 已在确认后新建经验（ID: ${escHtml(data.memory_id || '-') }）`
+            : `✓ 经验「${escHtml(payload.title)}」已保存`;
+        resultBox.innerHTML = `<div style="color:var(--green);padding:8px;">${doneText}</div>`;
+        await loadMyMemories();
+        await loadDashboard();
+        return data;
+      }
+
+      if (data?.confirmation_required || data?.status === 'confirmation_required' || data?.action === 'confirmation_required') {
+        state.pendingCreateConflict = {payload, data};
+        const conflict = data.conflict_memory || {};
+        const similarList = (data.similar_memories || [])
+          .map((item) => `<li>${escHtml(item.title || '-')} <span class="mono">${escHtml(item.memory_id || '-')}</span></li>`)
+          .join('');
+        resultBox.innerHTML = `
+          <div class="preview-card">
+            <b style="color:var(--danger);">检测到${data.conflict_type === 'title_conflict' ? '同名' : '相似'}经验</b>
+            <div style="margin-top:8px;">${escHtml(data.message || '存在需要确认的经验冲突。')}</div>
+            <div class="muted" style="margin-top:8px;font-size:12px;line-height:1.7;">${escHtml(data.recommendation || '请先查看已有经验，再由用户亲自确认下一步。')}</div>
+            <div style="margin-top:10px;">冲突经验：<strong>${escHtml(conflict.title || '-')}</strong> <span class="mono">${escHtml(conflict.memory_id || '-')}</span></div>
+            ${similarList ? `<ul style="margin:8px 0 0 18px;padding:0;">${similarList}</ul>` : ''}
+            <div class="row" style="margin-top:10px;">
+              <button type="button" class="ghost btn-xs" id="createConflictSearchBtn">先检索该经验</button>
+              <button type="button" class="btn-xs" id="createConflictUpdateBtn">确认更新已有经验</button>
+              ${data.conflict_type === 'similar_memory_detected' ? '<button type="button" class="warn btn-xs" id="createConflictCreateBtn">仍然新建</button>' : ''}
+            </div>
+          </div>`;
+        document.getElementById('createConflictSearchBtn')?.addEventListener('click', async () => {
+          const query = conflict.title || payload.title;
+          switchTab('my');
+          document.getElementById('searchQuery').value = query;
+          const projectSelect = document.getElementById('searchProject');
+          if (projectSelect && conflict.project_id !== undefined) projectSelect.value = conflict.project_id || '';
+          try {
+            await searchMemories();
+            document.getElementById('searchTable')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+          } catch (e) {
+            setStatus(`检索失败：${e.message}`, true);
+          }
+        });
+        document.getElementById('createConflictUpdateBtn')?.addEventListener('click', async () => {
+          if (!window.confirm(`确认使用当前内容更新已有经验「${conflict.title || payload.title}」吗？`)) return;
+          await submitCreateMemory({...payload, confirm_existing_memory_id: conflict.memory_id});
+        });
+        document.getElementById('createConflictCreateBtn')?.addEventListener('click', async () => {
+          if (!window.confirm('系统已提示存在相似经验。仅在你已亲自确认无需合并时，才继续新建。是否继续？')) return;
+          await submitCreateMemory({...payload, confirm_create_new: true});
+        });
+        return data;
+      }
+
+      resultBox.innerHTML = `<div style="color:var(--red);padding:8px;">⚠ 保存失败：${escHtml(data?.reason || data?.message || '未知错误')}</div>`;
+      return data;
+    }
+
     async function createMemory(autoCommit) {
       const btn = document.getElementById('saveMemoryBtn');
       btn?.classList.add('loading');
@@ -2686,7 +2890,7 @@
         const visibility = document.getElementById('createVisibility')?.value || 'private';
         const project_id = visibility === 'group' ? (document.getElementById('createProjectId')?.value || state.config.project_id) : state.config.project_id;
         if (!title) throw new Error('请填写标题');
-        const data = await post('/v1/memory/user/create', {
+        await submitCreateMemory({
           tenant_id: state.config.tenant_id,
           user_id: state.config.user_id,
           project_id,
@@ -2695,16 +2899,6 @@
           trouble_shooting,
           visibility,
         });
-        if (data?.created) {
-          document.getElementById('createTitle').value = '';
-          document.getElementById('createSolutions').value = '';
-          document.getElementById('createTroubleShooting').value = '';
-          document.getElementById('createResult').innerHTML = `<div style="color:var(--green);padding:8px;">✓ 经验「${escHtml(title)}」已保存</div>`;
-          await loadMyMemories();
-          await loadDashboard();
-        } else {
-          document.getElementById('createResult').innerHTML = `<div style="color:var(--red);padding:8px;">⚠ 保存失败：${escHtml(data?.reason || '未知错误')}</div>`;
-        }
       } catch (e) {
         document.getElementById('createResult').innerHTML = `<div style="color:var(--red);padding:8px;">⚠ ${escHtml(e.message)}</div>`;
       } finally {
@@ -2783,13 +2977,15 @@
           </td>
           <td>${item.owner_user_id === state.config.user_id ? '自己' : (item.from_share_id ? '来自分享' : `用户 ${escHtml(item.owner_user_id)}`)}</td>
           <td>${Number(item.score || 0).toFixed(3)}</td>
+          <td>${formatConfidence(item.confidence, item.owner_user_id === state.config.user_id && !item.read_only ? item.memory_id : null)}</td>
           <td>${sourceChipHtml(item)} ${permissionChipHtml(item)}</td>
           <td>${actionHtml}</td>
         `;
+        bindOwnMemoryInlineEditors(tr, item, {reload: loadMyMemories, allowHeat: false});
         bindActionButtons(tr);
         tbody.appendChild(tr);
       });
-      if (!tbody.children.length) renderEmptyRow(tbody, 5, '暂无检索结果');
+      if (!tbody.children.length) renderEmptyRow(tbody, 6, '暂无检索结果');
       const info = document.getElementById('searchTableInfo');
       if (info) info.textContent = `共 ${state.latestSearch?.length ?? 0} 条`;
     }
@@ -2799,7 +2995,7 @@
         await post('/v1/memory/feedback', {
           tenant_id: state.config.tenant_id,
           user_id: state.config.user_id,
-          project_id: state.config.project_id,
+          project_id: resolveMemoryProjectId(memoryId),
           memory_id: memoryId,
           useful,
           score: useful ? 5 : 2,
@@ -2817,7 +3013,7 @@
         await post('/v1/memory/user/delete', {
           tenant_id: state.config.tenant_id,
           user_id: state.config.user_id,
-          project_id: state.config.project_id,
+          project_id: resolveMemoryProjectId(memoryId),
           memory_id: memoryId,
         });
         setStatus('经验已删除（可通过恢复上一版撤销）');
@@ -2833,7 +3029,7 @@
         const resp = await post('/v1/memory/user/restore', {
           tenant_id: state.config.tenant_id,
           user_id: state.config.user_id,
-          project_id: state.config.project_id,
+          project_id: resolveMemoryProjectId(memoryId),
           memory_id: memoryId,
         });
         if (!resp.restored) {
@@ -2939,13 +3135,15 @@
           <td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
           <td>${sourceLabel}<div>${sourceChipHtml(it)} ${permissionChipHtml(it)}</div></td>
           <td class="muted" style="font-size:0.85em;">${escHtml(it.project_id || '-')}</td>
-          <td>${formatHeat(it.heat_score)}${heatBarHtml(it.heat_score)}</td>
+          <td>${formatConfidence(it.confidence, canEdit ? it.memory_id : null)}</td>
+          <td>${formatHeatClickable(it.heat_score, canEdit ? it.memory_id : null)}</td>
           <td>${escHtml(new Date(it.updated_at).toLocaleString())}</td>
           <td>${actionHtml}</td>
         `;
         tr.querySelector('[data-own-check]')?.addEventListener('change', (event) => toggleOwnMemorySelection(it.memory_id, event.target.checked));
         tr.querySelectorAll('[data-action="showDetail"]').forEach((btn) => btn.addEventListener('click', () => renderMyMemoryDetail(it)));
         tr.querySelectorAll('[data-action="editOwnMemory"]').forEach((btn) => btn.addEventListener('click', () => { renderMyMemoryDetail(it); fillMyMemoryEditor(it); }));
+        bindOwnMemoryInlineEditors(tr, it, {reload: loadMyMemories});
         bindActionButtons(tr);
         tbody.appendChild(tr);
       });
@@ -2969,7 +3167,7 @@
       }
       renderMyMemoriesRows(tbody, pageItems);
 
-      if (!tbody.children.length) renderEmptyRow(tbody, 7, '暂无经验');
+      if (!tbody.children.length) renderEmptyRow(tbody, 8, '暂无经验');
       updateMyBulkBar();
       const info = document.getElementById('myMemoryTableInfo');
       if (info) info.textContent = `共 ${items.length} 条`;
@@ -3114,7 +3312,7 @@
         await post('/v1/memory/user/delete', {
           tenant_id: state.config.tenant_id,
           user_id: state.config.user_id,
-          project_id: state.config.project_id,
+          project_id: resolveMemoryProjectId(memoryId),
           memory_id: memoryId,
         });
       }
@@ -3158,6 +3356,91 @@
         setRefreshMark('My');
       } catch (e) {
         setStatus(`经验列表加载失败：${e.message}`, true);
+      }
+    }
+
+    function renderDraftDetail(item) {
+      const box = document.getElementById('draftDetailCard');
+      if (!box) return;
+      if (!item) {
+        box.dataset.draftId = '';
+        box.innerHTML = '<div class="muted">请选择一条草稿查看详情</div>';
+        return;
+      }
+      box.dataset.draftId = item.draft_id || '';
+      box.innerHTML = `
+        <div><strong>${escHtml(item.title || 'Untitled draft')}</strong></div>
+        <div class="muted" style="font-size:12px;margin-top:6px;">项目 ${escHtml(item.project_id || '-')} · 状态 ${escHtml(item.status || '-')} · 置信度 ${Math.round(Number(item.confidence || 0.6) * 100)}%</div>
+        ${item.solutions ? `<div style="margin-top:10px;"><strong>解决方案：</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 0">${escHtml(item.solutions)}</pre></div>` : ''}
+        ${item.trouble_shooting ? `<div style="margin-top:10px;"><strong>排查过程：</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 0">${escHtml(item.trouble_shooting)}</pre></div>` : ''}
+      `;
+    }
+
+    async function deleteDraft(draftId, title) {
+      try {
+        if (!window.confirm(`确认删除草稿「${title || draftId}」？此操作不会影响正式经验。`)) return;
+        const resp = await post('/v1/memory/draft/delete', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          draft_id: draftId,
+        });
+        if (!resp.deleted) {
+          setStatus(`删除失败：${resp.reason || resp.status}`, true);
+          return;
+        }
+        setStatus('草稿已删除');
+        await loadDrafts();
+      } catch (e) {
+        setStatus(`删除草稿失败：${e.message}`, true);
+      }
+    }
+
+    async function loadDrafts() {
+      try {
+        const projectId = document.getElementById('draftProjectFilter')?.value || null;
+        const status = document.getElementById('draftStatusFilter')?.value || null;
+        const data = await post('/v1/memory/draft/list', {
+          tenant_id: state.config.tenant_id,
+          user_id: state.config.user_id,
+          project_id: projectId || null,
+          status,
+          limit: 300,
+        });
+        state.draftItems = data.items || [];
+
+        const tbody = document.querySelector('#draftTable tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        state.draftItems.forEach((item) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="truncate" title="${escHtml(item.title)}">${escHtml(item.title)}</td>
+            <td>${escHtml(item.project_id || '-')}</td>
+            <td>${escHtml(item.status || '-')}</td>
+            <td>${formatConfidence(item.confidence, null)}</td>
+            <td>${escHtml(item.updated_at ? new Date(item.updated_at).toLocaleString() : '-')}</td>
+            <td>
+              <button type="button" class="ghost btn-xs" data-draft-view="${escHtml(item.draft_id)}">查看</button>
+              <button type="button" class="warn btn-xs" data-draft-delete="${escHtml(item.draft_id)}">删除</button>
+            </td>
+          `;
+          tr.querySelector('[data-draft-view]')?.addEventListener('click', () => renderDraftDetail(item));
+          tr.querySelector('[data-draft-delete]')?.addEventListener('click', () => deleteDraft(item.draft_id, item.title));
+          tbody.appendChild(tr);
+        });
+        if (!tbody.children.length) {
+          renderEmptyRow(tbody, 6, '暂无草稿');
+          renderDraftDetail(null);
+        } else if (!state.draftItems.find((item) => item.draft_id === (document.getElementById('draftDetailCard')?.dataset.draftId || ''))) {
+          renderDraftDetail(state.draftItems[0]);
+          const detail = document.getElementById('draftDetailCard');
+          if (detail) detail.dataset.draftId = state.draftItems[0].draft_id;
+        }
+        const info = document.getElementById('draftTableInfo');
+        if (info) info.textContent = `共 ${state.draftItems.length} 条`;
+        setRefreshMark('Drafts');
+      } catch (e) {
+        setStatus(`草稿箱加载失败：${e.message}`, true);
       }
     }
 
@@ -3257,13 +3540,15 @@
               <td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
               <td>${escHtml(it.user_id)}</td>
               <td class="muted" style="font-size:0.85em;">${escHtml(it.project_id || '-')}</td>
-              <td>${formatHeat(it.heat_score)}${heatBarHtml(it.heat_score)}</td>
+              <td>${formatConfidence(it.confidence, it.user_id === state.config.user_id && !it.read_only ? it.memory_id : null)}</td>
+              <td>${formatHeatClickable(it.heat_score, it.user_id === state.config.user_id && !it.read_only ? it.memory_id : null)}</td>
               <td>${makeActionHtml(it)}</td>
             `;
+            bindOwnMemoryInlineEditors(tr, it, {reload: loadProjectMemoryList});
             bindActionButtons(tr);
             groupTbody.appendChild(tr);
           });
-          if (!groupTbody.children.length) renderEmptyRow(groupTbody, 5, '暂无项目共享经验');
+          if (!groupTbody.children.length) renderEmptyRow(groupTbody, 6, '暂无项目共享经验');
         }
         const groupCountEl = document.getElementById('groupMemoryCount');
         if (groupCountEl) groupCountEl.textContent = `共 ${groupItems.length} 条`;
@@ -3283,13 +3568,15 @@
               <td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
               <td>${escHtml(it.user_id)}</td>
               <td class="muted" style="font-size:0.85em;">${escHtml(it.project_id || '-')}</td>
-              <td>${formatHeat(it.heat_score)}${heatBarHtml(it.heat_score)}</td>
+              <td>${formatConfidence(it.confidence, it.user_id === state.config.user_id && !it.read_only ? it.memory_id : null)}</td>
+              <td>${formatHeatClickable(it.heat_score, it.user_id === state.config.user_id && !it.read_only ? it.memory_id : null)}</td>
               <td>${makeActionHtml(it)}</td>
             `;
+            bindOwnMemoryInlineEditors(tr, it, {reload: loadProjectMemoryList});
             bindActionButtons(tr);
             sharedTbody.appendChild(tr);
           });
-          if (!sharedTbody.children.length) renderEmptyRow(sharedTbody, 5, '暂无分享至此项目的经验');
+          if (!sharedTbody.children.length) renderEmptyRow(sharedTbody, 6, '暂无分享至此项目的经验');
         }
         const sharedCountEl = document.getElementById('sharedMemoryCount');
         if (sharedCountEl) sharedCountEl.textContent = `共 ${sharedItems.length} 条`;

@@ -580,7 +580,7 @@
 
         <div class="table-wrap" style="margin-top:8px;">
           <table id="memoryTable">
-            <thead><tr><th><input type="checkbox" id="memorySelectAll" /></th><th>标题</th><th>用户</th><th>项目</th><th>范围</th><th>状态</th><th>向量</th><th>热度</th><th>更新频次</th><th>版本</th><th>操作</th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="memorySelectAll" /></th><th>标题</th><th>用户</th><th>项目</th><th>范围</th><th>状态</th><th>向量</th><th>置信度</th><th>热度/影响</th><th>更新频次</th><th>版本</th><th>操作</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -685,7 +685,7 @@
     async function post(path, body, {admin = false} = {}) {
       const headers = {'Content-Type': 'application/json'};
       if (state.config.apiKey) headers['X-API-Key'] = state.config.apiKey;
-      if (admin) headers['X-Admin-Key'] = state.config.adminKey;
+      if (state.config.adminKey) headers['X-Admin-Key'] = state.config.adminKey;
       setBusy(true);
       setStatus('正在加载…', false, {toast: false});
       try {
@@ -733,6 +733,31 @@
 
     function labelVisibility(v) {
       return v === 'private' ? '🔒 私有' : v === 'group' ? '👥 项目' : (v || '-');
+    }
+
+    function formatConfidence(value, memoryId) {
+      const num = Number(value ?? 0.5);
+      const pct = Math.round(num * 100);
+      const color = pct >= 75 ? '#1a8f79' : pct >= 50 ? '#e09e2e' : '#be5f3a';
+      return `<span class="conf-badge" data-memory-id="${escHtml(memoryId || '')}" data-conf="${num.toFixed(4)}" style="cursor:pointer;font-size:0.85em;font-weight:600;color:${color};text-decoration:underline dotted;" title="点击修改置信度（当前 ${pct}%）">${pct}%</span>`;
+    }
+
+    async function patchAdminMemory(memoryId, patch) {
+      await post('/v1/admin/memory/update', {
+        tenant_id: state.config.tenant_id,
+        memory_id: memoryId,
+        ...patch,
+      }, {admin: true});
+      await loadMemories();
+    }
+
+    function formatHeatClickable(score, memoryId) {
+      const num = Number(score || 0);
+      const s = Math.round(Math.min(5, Math.max(0, num / 2)));
+      const color = s >= 4 ? '#1a8f79' : s >= 2 ? '#e09e2e' : '#be5f3a';
+      return memoryId
+        ? `<span class="heat-num" data-memory-id="${escHtml(memoryId)}" data-heat="${num.toFixed(4)}" style="cursor:pointer;text-decoration:underline dotted;color:${color};font-size:0.85em;font-weight:600;" title="点击修改热度（当前 ${num.toFixed(1)}）">${num.toFixed(1)}</span>`
+        : `<span style="color:${color};font-size:0.85em;font-weight:600;">${num.toFixed(1)}</span>`;
     }
 
     function labelStatus(s) {
@@ -1259,9 +1284,29 @@
         const checked = state.selectedMemoryIds.has(it.memory_id) ? 'checked' : '';
         const actionLabel = it.status === 'deprecated' ? '恢复' : '废弃';
         const embeddingStatus = [it.embedding_status || '-', it.embedding_content_hash_matches === false ? '内容已变更' : ''].filter(Boolean).join(' · ');
-        tr.innerHTML = `<td><input type="checkbox" data-memory-check="${escHtml(it.memory_id)}" ${checked} /></td><td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td><td>${escHtml(it.user_id)}</td><td>${escHtml(it.project_id)}</td><td>${labelVisibility(it.visibility)}</td><td>${labelStatus(it.status)}</td><td title="${escHtml(it.embedding_space_id || '-')}">${escHtml(embeddingStatus)}</td><td>${Number(it.heat_score || 0).toFixed(1)}</td><td>${escHtml(it.update_frequency_per_30d)}</td><td>${escHtml(it.version)}</td><td><button type="button" class="ghost btn-xs" data-memory-edit="${escHtml(it.memory_id)}">编辑</button> <button type="button" class="warn btn-xs" data-memory-toggle="${escHtml(it.memory_id)}">${actionLabel}</button></td>`;
+        tr.innerHTML = `<td><input type="checkbox" data-memory-check="${escHtml(it.memory_id)}" ${checked} /></td><td class="truncate" title="${escHtml(it.title)}">${escHtml(it.title)}</td><td>${escHtml(it.user_id)}</td><td>${escHtml(it.project_id)}</td><td>${labelVisibility(it.visibility)}</td><td>${labelStatus(it.status)}</td><td title="${escHtml(it.embedding_space_id || '-')}">${escHtml(embeddingStatus)}</td><td>${formatConfidence(it.confidence, it.memory_id)}</td><td>${formatHeatClickable(it.heat_score, it.memory_id)}</td><td>${escHtml(it.update_frequency_per_30d)}</td><td>${escHtml(it.version)}</td><td><button type="button" class="ghost btn-xs" data-memory-edit="${escHtml(it.memory_id)}">编辑</button> <button type="button" class="warn btn-xs" data-memory-toggle="${escHtml(it.memory_id)}">${actionLabel}</button></td>`;
         tr.querySelector('[data-memory-check]')?.addEventListener('change', (event) => toggleMemorySelection(it.memory_id, event.target.checked));
         tr.querySelector('[data-memory-edit]')?.addEventListener('click', () => selectMemory(it));
+        tr.querySelector('.conf-badge')?.addEventListener('click', async (evt) => {
+          const badge = evt.currentTarget;
+          const cur = Math.round(Number(badge.dataset.conf) * 100);
+          const input = prompt(`修改置信度（0–100%），当前值：${cur}`, cur);
+          if (input === null) return;
+          const v = parseInt(input, 10);
+          if (isNaN(v) || v < 0 || v > 100) { alert('请输入 0–100 之间的整数'); return; }
+          badge.style.opacity = '0.4';
+          try { await patchAdminMemory(it.memory_id, {confidence: v / 100}); } catch (e) { setStatus(`修改失败：${e.message}`, true); badge.style.opacity = ''; }
+        });
+        tr.querySelector('.heat-num')?.addEventListener('click', async (evt) => {
+          const el = evt.currentTarget;
+          const cur = Number(el.dataset.heat ?? 0).toFixed(1);
+          const input = prompt(`修改热度（≥0），当前值：${cur}`, cur);
+          if (input === null) return;
+          const v = parseFloat(input);
+          if (isNaN(v) || v < 0) { alert('请输入 ≥0 的数值'); return; }
+          el.style.opacity = '0.4';
+          try { await patchAdminMemory(it.memory_id, {heat_score_override: v}); } catch (e) { setStatus(`修改失败：${e.message}`, true); el.style.opacity = ''; }
+        });
         tr.querySelector('[data-memory-toggle]')?.addEventListener('click', async (evt) => {
           const toggleBtn = evt.currentTarget;
           toggleBtn?.classList.add('loading');
@@ -1281,7 +1326,7 @@
         });
         tbody.appendChild(tr);
       });
-      if (!tbody.children.length) renderEmptyRow(tbody, 11, '暂无经验');
+      if (!tbody.children.length) renderEmptyRow(tbody, 12, '暂无经验');
       updateMemoryBulkBar();
 
       const info = document.getElementById('memoryTableInfo');

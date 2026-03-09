@@ -75,7 +75,8 @@ class MemoryItem(Base):
     source_memory_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
     visibility: Mapped[str] = mapped_column(String(32), default="private", index=True)
     rating: Mapped[int] = mapped_column(Integer, default=3)
-    confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    confidence: Mapped[float] = mapped_column(Float, default=0.6)
+    heat_score_override: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     status: Mapped[str] = mapped_column(String(32), default="active", index=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
 

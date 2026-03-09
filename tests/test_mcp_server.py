@@ -368,7 +368,12 @@ def test_memory_upload_title_conflict_requires_confirmation():
         trouble_shooting="second troubleshooting",
     )
     assert conflict["status"] == "confirmation_required"
+    assert conflict["confirmation_required"] is True
     assert conflict["conflict_type"] == "title_conflict"
+    assert conflict["conflict_memory"]["memory_id"] == created["memory_id"]
+    assert conflict["similar_memories"][0]["memory_id"] == created["memory_id"]
+    assert "personally confirm" in conflict["recommendation"]
+    assert any(option["action"] == "search_existing" and option["tool"] == "memory_get" for option in conflict["options"])
     assert any(option["action"] == "update_existing" and option["tool"] == "memory_update" for option in conflict["options"])
 
 
@@ -437,7 +442,11 @@ def test_memory_upload_similar_conflict_can_force_create():
         trouble_shooting="Keep the original EACCES wording for retrieval.",
     )
     assert conflict["status"] == "confirmation_required"
+    assert conflict["confirmation_required"] is True
     assert conflict["conflict_type"] == "similar_memory_detected"
+    assert conflict["conflict_memory"]["memory_id"] == conflict["similar_memories"][0]["memory_id"]
+    assert "Strong recommendation" in conflict["recommendation"]
+    assert any(option["action"] == "search_existing" and option["tool"] == "memory_get" for option in conflict["options"])
     assert any(option["action"] == "force_create" for option in conflict["options"])
 
     forced = memory_upload(
@@ -517,6 +526,9 @@ def test_memory_commit_conflict_requires_confirmation():
     )
     assert second["action"] == "confirmation_required"
     assert second["reason"] == "title_conflict"
+    assert second["confirmation_required"] is True
+    assert second["conflict_memory"]["memory_id"] == uploaded["memory_id"]
+    assert any(option["action"] == "search_existing" for option in second["options"])
     assert any(option["action"] == "update_existing" for option in second["options"])
 
 

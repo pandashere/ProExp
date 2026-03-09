@@ -154,5 +154,5 @@ def heuristic_card(clues: dict) -> MemoryCard:
         trouble_shooting=latest_question or "Issue encountered during workflow",
         applicability=applicability,
         anti_patterns=anti_patterns,
-        confidence=0.45,
+        confidence=0.6,
     )

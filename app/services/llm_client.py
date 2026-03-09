@@ -124,11 +124,11 @@ class LLMExtractor:
                 return [v.strip()]
             return []
 
-        confidence = data.get("confidence", 0.5)
+        confidence = data.get("confidence", 0.6)
         try:
             confidence = float(confidence)
         except (TypeError, ValueError):
-            confidence = 0.5
+            confidence = 0.6
         confidence = max(0.0, min(1.0, confidence))
 
         return MemoryCard(

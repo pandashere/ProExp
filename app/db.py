@@ -96,6 +96,7 @@ def initialize_database(metadata) -> None:
         for _col, _typedef in [
             ("solutions", "TEXT DEFAULT ''"),
             ("trouble_shooting", "TEXT DEFAULT ''"),
+            ("heat_score_override", "FLOAT DEFAULT NULL"),
         ]:
             try:
                 _conn.execute(text(f"ALTER TABLE memory_item ADD COLUMN {_col} {_typedef}"))

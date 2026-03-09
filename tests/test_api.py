@@ -544,8 +544,27 @@ def test_duplicate_title_overwrite_delete_and_restore() -> None:
         )
         assert commit_2.status_code == 200
         commit_2_data = commit_2.json()
-        assert commit_2_data["memory_id"] == memory_id
-        assert commit_2_data["action"] in {"overwritten_title", "updated"}
+        assert commit_2_data["committed"] is False
+        assert commit_2_data["action"] == "confirmation_required"
+        assert commit_2_data["reason"] == "title_conflict"
+        assert commit_2_data["conflict_memory"]["memory_id"] == memory_id
+
+        confirm_update = client.post(
+            "/v1/memory/commit",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "draft_id": draft_2_id,
+                "user_rating": 5,
+                "edited_content": card_v2,
+                "confirm_existing_memory_id": memory_id,
+            },
+        )
+        assert confirm_update.status_code == 200
+        confirm_update_data = confirm_update.json()
+        assert confirm_update_data["memory_id"] == memory_id
+        assert confirm_update_data["action"] == "confirmed_update"
 
         delete_resp = client.post(
             "/v1/memory/user/delete",
@@ -596,3 +615,99 @@ def test_duplicate_title_overwrite_delete_and_restore() -> None:
         )
         assert retrieve_restored.status_code == 200
         assert any(item["memory_id"] == memory_id for item in retrieve_restored.json()["items"])
+
+
+def test_user_direct_create_title_conflict_requires_confirmation() -> None:
+    user_id = "direct-title-user"
+    project_id = "direct-title-project"
+
+    with TestClient(app) as client:
+        first = client.post(
+            "/v1/memory/user/create",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "title": "重复标题直接上传",
+                "solutions": "first solution",
+                "trouble_shooting": "first troubleshooting",
+                "visibility": "private",
+            },
+        )
+        assert first.status_code == 200
+        memory_id = first.json()["memory_id"]
+
+        conflict = client.post(
+            "/v1/memory/user/create",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "title": "重复标题直接上传",
+                "solutions": "second solution",
+                "trouble_shooting": "second troubleshooting",
+                "visibility": "private",
+            },
+        )
+        assert conflict.status_code == 200
+        conflict_data = conflict.json()
+        assert conflict_data["created"] is False
+        assert conflict_data["status"] == "confirmation_required"
+        assert conflict_data["reason"] == "title_conflict"
+        assert conflict_data["conflict_memory"]["memory_id"] == memory_id
+
+        confirmed = client.post(
+            "/v1/memory/user/create",
+            json={
+                "tenant_id": "default",
+                "user_id": user_id,
+                "project_id": project_id,
+                "title": "重复标题直接上传",
+                "solutions": "second solution",
+                "trouble_shooting": "second troubleshooting",
+                "visibility": "private",
+                "confirm_existing_memory_id": memory_id,
+            },
+        )
+        assert confirmed.status_code == 200
+        confirmed_data = confirmed.json()
+        assert confirmed_data["created"] is True
+        assert confirmed_data["memory_id"] == memory_id
+        assert confirmed_data["action"] == "confirmed_update"
+
+
+def test_user_draft_list_and_delete_endpoints() -> None:
+    user_id = "draft-box-user"
+    project_id = "draft-box-project"
+
+    with TestClient(app) as client:
+        first = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "draft-box-s1"))
+        second = client.post("/v1/memory/draft", json=_draft_payload(user_id, project_id, "draft-box-s2"))
+        assert first.status_code == 200
+        assert second.status_code == 200
+
+        draft_list = client.post(
+            "/v1/memory/draft/list",
+            json={"tenant_id": "default", "user_id": user_id, "project_id": project_id},
+        )
+        assert draft_list.status_code == 200
+        items = draft_list.json()["items"]
+        assert len(items) >= 2
+        draft_ids = {item["draft_id"] for item in items}
+        assert first.json()["draft_id"] in draft_ids
+        assert second.json()["draft_id"] in draft_ids
+
+        delete_resp = client.post(
+            "/v1/memory/draft/delete",
+            json={"tenant_id": "default", "user_id": user_id, "draft_id": first.json()["draft_id"]},
+        )
+        assert delete_resp.status_code == 200
+        assert delete_resp.json()["deleted"] is True
+
+        draft_list_after = client.post(
+            "/v1/memory/draft/list",
+            json={"tenant_id": "default", "user_id": user_id, "project_id": project_id},
+        )
+        assert draft_list_after.status_code == 200
+        remaining_ids = {item["draft_id"] for item in draft_list_after.json()["items"]}
+        assert first.json()["draft_id"] not in remaining_ids

@@ -67,6 +67,7 @@ class RetrievalService:
                 version=hit.candidate.memory.version,
                 visibility=hit.candidate.memory.visibility,
                 owner_user_id=hit.candidate.memory.user_id,
+                project_id=hit.candidate.memory.project_id,
                 read_only=hit.candidate.read_only,
                 from_share_id=hit.candidate.from_share_id,
                 updated_at=hit.candidate.memory.updated_at,
